@@ -1097,6 +1097,19 @@ export function WorkspaceScene() {
           if (mesh.isMesh && mesh.visible) {
             mesh.castShadow = true;
             mesh.receiveShadow = true;
+            const mats = Array.isArray(mesh.material)
+              ? mesh.material
+              : [mesh.material];
+            for (const mat of mats) {
+              if (!mat) continue;
+              const std = mat as THREE.MeshStandardMaterial;
+              std.map = null;
+              std.color.setHex(0x14161f);
+              std.roughness = 0.48;
+              std.metalness = 0.32;
+              std.envMapIntensity = 0.45;
+              std.needsUpdate = true;
+            }
           }
         });
         soundbarGroup.add(sbModel);
