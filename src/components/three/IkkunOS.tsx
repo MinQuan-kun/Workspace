@@ -275,46 +275,46 @@ export function IkkunOS({
     icon: typeof Gamepad2;
     gradient: string;
   }[] = [
-    {
-      id: "about",
-      label: "About Me",
-      windowTitle:
-        locale === "vi"
-          ? "About Me — Portfolio 2D"
-          : "About Me — 2D Portfolio",
-      icon: User,
-      gradient: "from-[#7856c9] to-[#7dd3fc]",
-    },
-    {
-      id: "game-dash",
-      label: "UsagiMon Dash",
-      windowTitle: "UsagiMon Dash — Built-in Mini Game",
-      icon: Sparkles,
-      gradient: "from-[#a855f7] to-[#ec4899]",
-    },
-    {
-      id: "game-platformer",
-      label: "Platformer 2D",
-      windowTitle: "Basic Platformer — Unity WebGL",
-      icon: Rocket,
-      gradient: "from-[#3b82f6] to-[#06b6d4]",
-    },
-    {
-      id: "game-usagimon",
-      label: "UsagiMon RPG",
-      windowTitle: "UsagiMon RPG — C++ OpenGL",
-      icon: Swords,
-      gradient: "from-[#f59e0b] to-[#ef4444]",
-    },
-    {
-      id: "game-mikupix",
-      label: "MikuPix Studio",
-      windowTitle: "MikuPix Studio — Web Game",
-      icon: Palette,
-      gradient: "from-[#14b8a6] to-[#38bdf8]",
-    },
-    ...(ALLOW_PERSONAL_CUSTOMIZE
-      ? [
+      {
+        id: "about",
+        label: "About Me",
+        windowTitle:
+          locale === "vi"
+            ? "About Me — Portfolio 2D"
+            : "About Me — 2D Portfolio",
+        icon: User,
+        gradient: "from-[#7856c9] to-[#7dd3fc]",
+      },
+      {
+        id: "game-dash",
+        label: "UsagiMon Dash",
+        windowTitle: "UsagiMon Dash — Built-in Mini Game",
+        icon: Sparkles,
+        gradient: "from-[#a855f7] to-[#ec4899]",
+      },
+      {
+        id: "game-platformer",
+        label: "Platformer 2D",
+        windowTitle: "Basic Platformer — Unity WebGL",
+        icon: Rocket,
+        gradient: "from-[#3b82f6] to-[#06b6d4]",
+      },
+      {
+        id: "game-usagimon",
+        label: "UsagiMon RPG",
+        windowTitle: "UsagiMon RPG — C++ OpenGL",
+        icon: Swords,
+        gradient: "from-[#f59e0b] to-[#ef4444]",
+      },
+      {
+        id: "game-mikupix",
+        label: "MikuPix Studio",
+        windowTitle: "MikuPix Studio — Web Game",
+        icon: Palette,
+        gradient: "from-[#14b8a6] to-[#38bdf8]",
+      },
+      ...(ALLOW_PERSONAL_CUSTOMIZE
+        ? [
           {
             id: "games" as AppId,
             label: "Repo Games",
@@ -330,8 +330,8 @@ export function IkkunOS({
             gradient: "from-[#6366f1] to-[#a855f7]",
           },
         ]
-      : []),
-  ];
+        : []),
+    ];
 
   const laptopDesktopIcons: {
     id: AppId;
@@ -340,17 +340,17 @@ export function IkkunOS({
     icon: typeof Gamepad2;
     gradient: string;
   }[] = [
-    {
-      id: "music",
-      label: locale === "vi" ? "Mở Nhạc" : "Music Player",
-      windowTitle:
-        locale === "vi"
-          ? "Music Player — Phát nhạc từ Link"
-          : "Music Player — Link Stream",
-      icon: Music,
-      gradient: "from-[#ec4899] to-[#8b5cf6]",
-    },
-  ];
+      {
+        id: "music",
+        label: locale === "vi" ? "Mở Nhạc" : "Music Player",
+        windowTitle:
+          locale === "vi"
+            ? "Music Player — Phát nhạc từ Link"
+            : "Music Player — Link Stream",
+        icon: Music,
+        gradient: "from-[#ec4899] to-[#8b5cf6]",
+      },
+    ];
 
   const desktopIcons =
     variant === "laptop" ? laptopDesktopIcons : mainDesktopIcons;
@@ -371,26 +371,25 @@ export function IkkunOS({
         <img
           src={activeCustomImg}
           alt=""
-          className="absolute inset-0 w-full h-full object-cover opacity-80 pointer-events-none"
+          className="absolute inset-0 w-full h-full object-fill pointer-events-none"
         />
       ) : activeWallpaperMode === "nitro" ? (
         <img
           src="/images/character/avatar.jpg"
           alt=""
-          className="absolute inset-0 w-full h-full object-cover opacity-50 pointer-events-none"
+          className="absolute inset-0 w-full h-full object-fill pointer-events-none"
         />
       ) : activeWallpaperMode === "hero-art" ? (
         <img
-          src="/images/hero/hero-bg.jpg"
+          src="/images/screen/main_screen.jpg"
           alt=""
-          className="absolute inset-0 w-full h-full object-cover opacity-55 pointer-events-none"
+          className="absolute inset-0 w-full h-full object-fill pointer-events-none"
         />
       ) : activeWallpaperMode === "monday-clock" ? (
         <div className="absolute inset-0 bg-gradient-to-br from-[#1e3a8a] via-[#4c1d95] to-[#0f172a] pointer-events-none" />
       ) : (
         <div className="absolute inset-0 bg-[#050711] pointer-events-none" />
       )}
-      <div className="absolute inset-0 bg-gradient-to-br from-[#070912]/65 via-[#0f1326]/45 to-[#1f1838]/55 pointer-events-none" />
 
       {/* Shutdown Overlay */}
       {isShutdown && (
@@ -471,9 +470,8 @@ export function IkkunOS({
       {/* Desktop Workspace */}
       <div
         onClick={() => setStartMenuOpen(false)}
-        className={`relative z-10 flex-1 overflow-hidden ${
-          activeApp && isMaximized ? "p-0" : "p-5 flex gap-5"
-        }`}
+        className={`relative z-10 flex-1 overflow-hidden ${activeApp && isMaximized ? "p-0" : "p-5 flex gap-5"
+          }`}
       >
         {/* Windows Desktop Shortcut Icons Grid */}
         {!(activeApp && isMaximized) && (
@@ -492,16 +490,15 @@ export function IkkunOS({
                   style={
                     selected
                       ? {
-                          borderColor: rigConfig.accentColor,
-                          backgroundColor: `${rigConfig.accentColor}2e`,
-                        }
+                        borderColor: rigConfig.accentColor,
+                        backgroundColor: `${rigConfig.accentColor}2e`,
+                      }
                       : undefined
                   }
-                  className={`w-24 flex flex-col items-center gap-1.5 px-2 py-2.5 rounded-xl transition-all cursor-pointer border ${
-                    selected
+                  className={`w-24 flex flex-col items-center gap-1.5 px-2 py-2.5 rounded-xl transition-all cursor-pointer border ${selected
                       ? "shadow-lg"
                       : "hover:bg-white/10 hover:border-white/20 border-transparent"
-                  }`}
+                    }`}
                 >
                   <div
                     className={`h-12 w-12 rounded-2xl bg-gradient-to-br ${item.gradient} p-[1px] shadow-[0_8px_20px_rgba(0,0,0,0.45)]`}
@@ -523,9 +520,8 @@ export function IkkunOS({
         {activeApp && (
           <div
             onClick={(e) => e.stopPropagation()}
-            className={`flex-1 bg-[#0d0f1d]/95 border border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.85)] flex flex-col overflow-hidden ${
-              isMaximized ? "h-full w-full rounded-none border-0" : "rounded-xl"
-            }`}
+            className={`flex-1 bg-[#0d0f1d]/95 border border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.85)] flex flex-col overflow-hidden ${isMaximized ? "h-full w-full rounded-none border-0" : "rounded-xl"
+              }`}
           >
             {/* Windows Title Bar */}
             <div className="h-10 pl-4 pr-2 bg-[#13172b]/95 border-b border-white/10 flex items-center justify-between shrink-0">
@@ -595,9 +591,8 @@ export function IkkunOS({
 
             {/* App Content */}
             <div
-              className={`flex-1 overflow-y-auto ${
-                activeApp === "about" ? "p-3 flex flex-col" : "p-5"
-              }`}
+              className={`flex-1 overflow-y-auto ${activeApp === "about" ? "p-3 flex flex-col" : "p-5"
+                }`}
             >
               {/* 1. GAMES (INDIVIDUAL GAME APPS + REPO GAMES) */}
               {(activeApp === "games" ||
@@ -605,183 +600,239 @@ export function IkkunOS({
                 activeApp === "game-platformer" ||
                 activeApp === "game-usagimon" ||
                 activeApp === "game-mikupix") && (
-                <div className="space-y-4">
-                  {activeApp === "games" && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          soundEngine.playClick();
-                          setSelectedGameTab("dash");
-                        }}
-                        className={`px-3 py-1.5 rounded-lg font-mono text-xs cursor-pointer ${
-                          selectedGameTab === "dash"
-                            ? "bg-[#7856c9] text-white"
-                            : "bg-white/5 text-[#94a3b8] hover:text-white"
-                        }`}
-                      >
-                        UsagiMon Dash (Playable)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          soundEngine.playClick();
-                          setSelectedGameTab("platformer");
-                        }}
-                        className={`px-3 py-1.5 rounded-lg font-mono text-xs cursor-pointer ${
-                          selectedGameTab === "platformer"
-                            ? "bg-[#7856c9] text-white"
-                            : "bg-white/5 text-[#94a3b8] hover:text-white"
-                        }`}
-                      >
-                        Unity: Basic Platformer
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          soundEngine.playClick();
-                          setSelectedGameTab("usagimon");
-                        }}
-                        className={`px-3 py-1.5 rounded-lg font-mono text-xs cursor-pointer ${
-                          selectedGameTab === "usagimon"
-                            ? "bg-[#7856c9] text-white"
-                            : "bg-white/5 text-[#94a3b8] hover:text-white"
-                        }`}
-                      >
-                        OpenGL: UsagiMon RPG
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          soundEngine.playClick();
-                          setSelectedGameTab("mikupix");
-                        }}
-                        className={`px-3 py-1.5 rounded-lg font-mono text-xs cursor-pointer ${
-                          selectedGameTab === "mikupix"
-                            ? "bg-[#7856c9] text-white"
-                            : "bg-white/5 text-[#94a3b8] hover:text-white"
-                        }`}
-                      >
-                        MikuPix Studio
-                      </button>
-                      {customGames.map((cg) => (
-                        <button
-                          key={cg.id}
-                          type="button"
-                          onClick={() => setSelectedGameTab(cg.id)}
-                          className={`px-3 py-1.5 rounded-lg font-mono text-xs cursor-pointer ${
-                            selectedGameTab === cg.id
-                              ? "bg-[#7856c9] text-white"
-                              : "bg-white/5 text-[#7dd3fc] hover:text-white"
-                          }`}
-                        >
-                          {cg.title}
-                        </button>
-                      ))}
-                    </div>
+                  <div className="space-y-4">
+                    {activeApp === "games" && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              soundEngine.playClick();
+                              setSelectedGameTab("dash");
+                            }}
+                            className={`px-3 py-1.5 rounded-lg font-mono text-xs cursor-pointer ${selectedGameTab === "dash"
+                                ? "bg-[#7856c9] text-white"
+                                : "bg-white/5 text-[#94a3b8] hover:text-white"
+                              }`}
+                          >
+                            UsagiMon Dash (Playable)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              soundEngine.playClick();
+                              setSelectedGameTab("platformer");
+                            }}
+                            className={`px-3 py-1.5 rounded-lg font-mono text-xs cursor-pointer ${selectedGameTab === "platformer"
+                                ? "bg-[#7856c9] text-white"
+                                : "bg-white/5 text-[#94a3b8] hover:text-white"
+                              }`}
+                          >
+                            Unity: Basic Platformer
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              soundEngine.playClick();
+                              setSelectedGameTab("usagimon");
+                            }}
+                            className={`px-3 py-1.5 rounded-lg font-mono text-xs cursor-pointer ${selectedGameTab === "usagimon"
+                                ? "bg-[#7856c9] text-white"
+                                : "bg-white/5 text-[#94a3b8] hover:text-white"
+                              }`}
+                          >
+                            OpenGL: UsagiMon RPG
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              soundEngine.playClick();
+                              setSelectedGameTab("mikupix");
+                            }}
+                            className={`px-3 py-1.5 rounded-lg font-mono text-xs cursor-pointer ${selectedGameTab === "mikupix"
+                                ? "bg-[#7856c9] text-white"
+                                : "bg-white/5 text-[#94a3b8] hover:text-white"
+                              }`}
+                          >
+                            MikuPix Studio
+                          </button>
+                          {customGames.map((cg) => (
+                            <button
+                              key={cg.id}
+                              type="button"
+                              onClick={() => setSelectedGameTab(cg.id)}
+                              className={`px-3 py-1.5 rounded-lg font-mono text-xs cursor-pointer ${selectedGameTab === cg.id
+                                  ? "bg-[#7856c9] text-white"
+                                  : "bg-white/5 text-[#7dd3fc] hover:text-white"
+                                }`}
+                            >
+                              {cg.title}
+                            </button>
+                          ))}
+                        </div>
 
-                    <button
-                      type="button"
-                      onClick={() => setShowAddGame((p) => !p)}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#7dd3fc]/40 bg-[#7dd3fc]/10 px-3 py-1.5 font-mono text-xs text-[#7dd3fc] hover:bg-[#7dd3fc]/20 cursor-pointer"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      <span>
-                        {locale === "vi" ? "Thêm Game Repo" : "Add Repo Game"}
-                      </span>
-                    </button>
-                  </div>
-                  )}
-
-                  {/* Add Custom Repo Game Form */}
-                  {showAddGame && (
-                    <form
-                      onSubmit={handleAddCustomGame}
-                      className="rounded-xl bg-[#15182d] border border-[#7dd3fc]/30 p-4 grid grid-cols-2 gap-3"
-                    >
-                      <input
-                        type="text"
-                        value={newTitle}
-                        onChange={(e) => setNewTitle(e.target.value)}
-                        placeholder={
-                          locale === "vi"
-                            ? "Tên game (VD: Space Shooter)"
-                            : "Game Title..."
-                        }
-                        className="rounded-lg bg-[#080910] border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-[#7dd3fc]"
-                        required
-                      />
-                      <input
-                        type="text"
-                        value={newEngine}
-                        onChange={(e) => setNewEngine(e.target.value)}
-                        placeholder="Engine (Unity / Godot / JS)"
-                        className="rounded-lg bg-[#080910] border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-[#7dd3fc]"
-                      />
-                      <input
-                        type="url"
-                        value={newPlayUrl}
-                        onChange={(e) => setNewPlayUrl(e.target.value)}
-                        placeholder="Playable URL (Netlify / itch.io / GH Pages)"
-                        className="rounded-lg bg-[#080910] border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-[#7dd3fc]"
-                      />
-                      <input
-                        type="url"
-                        value={newRepoUrl}
-                        onChange={(e) => setNewRepoUrl(e.target.value)}
-                        placeholder="GitHub Repo URL *"
-                        className="rounded-lg bg-[#080910] border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-[#7dd3fc]"
-                        required
-                      />
-                      <div className="col-span-2 flex justify-end gap-2">
                         <button
                           type="button"
-                          onClick={() => setShowAddGame(false)}
-                          className="rounded-lg px-3 py-1.5 font-mono text-xs text-[#94a3b8] hover:text-white cursor-pointer"
+                          onClick={() => setShowAddGame((p) => !p)}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#7dd3fc]/40 bg-[#7dd3fc]/10 px-3 py-1.5 font-mono text-xs text-[#7dd3fc] hover:bg-[#7dd3fc]/20 cursor-pointer"
                         >
-                          Cancel
-                        </button>
-                        <button
-                          type="submit"
-                          className="rounded-lg bg-[#7856c9] px-4 py-1.5 font-mono text-xs text-white cursor-pointer"
-                        >
-                          {locale === "vi" ? "Lưu vào Máy 3D" : "Save to OS"}
+                          <Plus className="h-3.5 w-3.5" />
+                          <span>
+                            {locale === "vi" ? "Thêm Game Repo" : "Add Repo Game"}
+                          </span>
                         </button>
                       </div>
-                    </form>
-                  )}
+                    )}
 
-                  {selectedGameTab === "dash" && (
-                    <PlayableArcadeGame
-                      accentColor={rigConfig.accentColor}
-                      locale={locale}
-                    />
-                  )}
-
-                  {selectedGameTab === "platformer" && (
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <h3 className="font-bold text-base text-white">
-                            Basic Platformer — Unity WebGL Build
-                          </h3>
-                          <p className="text-xs text-[#94a3b8]">
-                            Repo: minquan-kun/2d_platformer
-                          </p>
+                    {/* Add Custom Repo Game Form */}
+                    {showAddGame && (
+                      <form
+                        onSubmit={handleAddCustomGame}
+                        className="rounded-xl bg-[#15182d] border border-[#7dd3fc]/30 p-4 grid grid-cols-2 gap-3"
+                      >
+                        <input
+                          type="text"
+                          value={newTitle}
+                          onChange={(e) => setNewTitle(e.target.value)}
+                          placeholder={
+                            locale === "vi"
+                              ? "Tên game (VD: Space Shooter)"
+                              : "Game Title..."
+                          }
+                          className="rounded-lg bg-[#080910] border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-[#7dd3fc]"
+                          required
+                        />
+                        <input
+                          type="text"
+                          value={newEngine}
+                          onChange={(e) => setNewEngine(e.target.value)}
+                          placeholder="Engine (Unity / Godot / JS)"
+                          className="rounded-lg bg-[#080910] border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-[#7dd3fc]"
+                        />
+                        <input
+                          type="url"
+                          value={newPlayUrl}
+                          onChange={(e) => setNewPlayUrl(e.target.value)}
+                          placeholder="Playable URL (Netlify / itch.io / GH Pages)"
+                          className="rounded-lg bg-[#080910] border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-[#7dd3fc]"
+                        />
+                        <input
+                          type="url"
+                          value={newRepoUrl}
+                          onChange={(e) => setNewRepoUrl(e.target.value)}
+                          placeholder="GitHub Repo URL *"
+                          className="rounded-lg bg-[#080910] border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-[#7dd3fc]"
+                          required
+                        />
+                        <div className="col-span-2 flex justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setShowAddGame(false)}
+                            className="rounded-lg px-3 py-1.5 font-mono text-xs text-[#94a3b8] hover:text-white cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="submit"
+                            className="rounded-lg bg-[#7856c9] px-4 py-1.5 font-mono text-xs text-white cursor-pointer"
+                          >
+                            {locale === "vi" ? "Lưu vào Máy 3D" : "Save to OS"}
+                          </button>
                         </div>
-                        <div className="flex gap-2">
+                      </form>
+                    )}
+
+                    {selectedGameTab === "dash" && (
+                      <PlayableArcadeGame
+                        accentColor={rigConfig.accentColor}
+                        locale={locale}
+                      />
+                    )}
+
+                    {selectedGameTab === "platformer" && (
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <h3 className="font-bold text-base text-white">
+                              Basic Platformer — Unity WebGL Build
+                            </h3>
+                            <p className="text-xs text-[#94a3b8]">
+                              Repo: minquan-kun/2d_platformer
+                            </p>
+                          </div>
+                          <div className="flex gap-2">
+                            <a
+                              href="https://gamebeta2d.netlify.app"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 rounded-lg bg-[#7856c9] px-3 py-1.5 font-mono text-xs text-white"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" />
+                              New Tab
+                            </a>
+                            <a
+                              href="https://github.com/minquan-kun/2d_platformer"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="rounded-lg bg-white/10 px-3 py-1.5 font-mono text-xs text-[#d8c9ff]"
+                            >
+                              GitHub
+                            </a>
+                          </div>
+                        </div>
+                        <iframe
+                          src="https://gamebeta2d.netlify.app"
+                          title="Basic Platformer WebGL"
+                          className="w-full h-[460px] rounded-xl border border-[#a78bfa]/30 bg-black"
+                        />
+                      </div>
+                    )}
+
+                    {selectedGameTab === "usagimon" && (
+                      <div className="grid grid-cols-12 gap-5 items-start">
+                        <div className="col-span-6">
+                          <img
+                            src={GAME_PROTOTYPES[1].image}
+                            alt="UsagiMon"
+                            className="w-full rounded-xl border border-white/15"
+                          />
+                        </div>
+                        <div className="col-span-6 space-y-3">
+                          <div className="font-mono text-xs text-[#7dd3fc]">
+                            Python · OpenGL · Desktop RPG
+                          </div>
+                          <h3 className="text-xl font-bold text-white">
+                            UsagiMon RPG
+                          </h3>
+                          <p className="text-sm text-[#cbd5e1] leading-relaxed">
+                            {GAME_PROTOTYPES[1].description[locale]}
+                          </p>
+                          <ul className="space-y-1.5 text-xs text-[#94a3b8]">
+                            {GAME_PROTOTYPES[1].mechanics.map((m, i) => (
+                              <li key={i}>▸ {m[locale]}</li>
+                            ))}
+                          </ul>
                           <a
-                            href="https://gamebeta2d.netlify.app"
+                            href={GAME_PROTOTYPES[1].githubUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 rounded-lg bg-[#7856c9] px-3 py-1.5 font-mono text-xs text-white"
+                            className="inline-flex items-center gap-2 rounded-lg bg-[#7856c9] px-4 py-2 font-mono text-xs text-white"
                           >
                             <ExternalLink className="h-3.5 w-3.5" />
-                            New Tab
+                            GitHub: MinQuan-kun/GamebyOpenGL
                           </a>
+                        </div>
+                      </div>
+                    )}
+
+                    {selectedGameTab === "mikupix" && (
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between">
+                          <span className="font-mono text-xs text-[#7dd3fc]">
+                            MikuPix — Interactive Intro Board Creator
+                          </span>
                           <a
-                            href="https://github.com/minquan-kun/2d_platformer"
+                            href="https://github.com/minquan-kun/MikuPix"
                             target="_blank"
                             rel="noopener noreferrer"
                             className="rounded-lg bg-white/10 px-3 py-1.5 font-mono text-xs text-[#d8c9ff]"
@@ -789,128 +840,67 @@ export function IkkunOS({
                             GitHub
                           </a>
                         </div>
-                      </div>
-                      <iframe
-                        src="https://gamebeta2d.netlify.app"
-                        title="Basic Platformer WebGL"
-                        className="w-full h-[460px] rounded-xl border border-[#a78bfa]/30 bg-black"
-                      />
-                    </div>
-                  )}
-
-                  {selectedGameTab === "usagimon" && (
-                    <div className="grid grid-cols-12 gap-5 items-start">
-                      <div className="col-span-6">
-                        <img
-                          src={GAME_PROTOTYPES[1].image}
-                          alt="UsagiMon"
-                          className="w-full rounded-xl border border-white/15"
-                        />
-                      </div>
-                      <div className="col-span-6 space-y-3">
-                        <div className="font-mono text-xs text-[#7dd3fc]">
-                          Python · OpenGL · Desktop RPG
-                        </div>
-                        <h3 className="text-xl font-bold text-white">
-                          UsagiMon RPG
-                        </h3>
-                        <p className="text-sm text-[#cbd5e1] leading-relaxed">
-                          {GAME_PROTOTYPES[1].description[locale]}
-                        </p>
-                        <ul className="space-y-1.5 text-xs text-[#94a3b8]">
-                          {GAME_PROTOTYPES[1].mechanics.map((m, i) => (
-                            <li key={i}>▸ {m[locale]}</li>
-                          ))}
-                        </ul>
-                        <a
-                          href={GAME_PROTOTYPES[1].githubUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-2 rounded-lg bg-[#7856c9] px-4 py-2 font-mono text-xs text-white"
-                        >
-                          <ExternalLink className="h-3.5 w-3.5" />
-                          GitHub: MinQuan-kun/GamebyOpenGL
-                        </a>
-                      </div>
-                    </div>
-                  )}
-
-                  {selectedGameTab === "mikupix" && (
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between">
-                        <span className="font-mono text-xs text-[#7dd3fc]">
-                          MikuPix — Interactive Intro Board Creator
-                        </span>
-                        <a
-                          href="https://github.com/minquan-kun/MikuPix"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="rounded-lg bg-white/10 px-3 py-1.5 font-mono text-xs text-[#d8c9ff]"
-                        >
-                          GitHub
-                        </a>
-                      </div>
-                      <iframe
-                        src="https://minquan-kun.github.io/MikuPix/"
-                        title="MikuPix"
-                        className="w-full h-[460px] rounded-xl border border-[#a78bfa]/30 bg-white"
-                      />
-                    </div>
-                  )}
-
-                  {activeCustomGame && (
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <h3 className="font-bold text-base text-white">
-                            {activeCustomGame.title}
-                          </h3>
-                          <span className="font-mono text-xs text-[#7dd3fc]">
-                            {activeCustomGame.engine}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <a
-                            href={activeCustomGame.repoUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="rounded-lg bg-white/10 px-3 py-1.5 font-mono text-xs text-[#d8c9ff]"
-                          >
-                            GitHub Repo
-                          </a>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              saveCustomGames(
-                                customGames.filter(
-                                  (g) => g.id !== activeCustomGame.id
-                                )
-                              );
-                              setSelectedGameTab("dash");
-                            }}
-                            className="rounded-lg bg-rose-500/20 p-1.5 text-rose-300 hover:bg-rose-500/35 cursor-pointer"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </div>
-                      </div>
-                      {activeCustomGame.playUrl ? (
                         <iframe
-                          src={activeCustomGame.playUrl}
-                          title={activeCustomGame.title}
-                          className="w-full h-[460px] rounded-xl border border-[#a78bfa]/30 bg-black"
+                          src="https://minquan-kun.github.io/MikuPix/"
+                          title="MikuPix"
+                          className="w-full h-[460px] rounded-xl border border-[#a78bfa]/30 bg-white"
                         />
-                      ) : (
-                        <div className="rounded-xl bg-[#15182d] border border-white/15 p-8 text-center text-sm text-[#94a3b8]">
-                          {locale === "vi"
-                            ? "Game này chưa có Play URL, hãy mở GitHub Repo ở góc trên."
-                            : "No Play URL provided. Open the GitHub Repo above."}
+                      </div>
+                    )}
+
+                    {activeCustomGame && (
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <h3 className="font-bold text-base text-white">
+                              {activeCustomGame.title}
+                            </h3>
+                            <span className="font-mono text-xs text-[#7dd3fc]">
+                              {activeCustomGame.engine}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <a
+                              href={activeCustomGame.repoUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="rounded-lg bg-white/10 px-3 py-1.5 font-mono text-xs text-[#d8c9ff]"
+                            >
+                              GitHub Repo
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                saveCustomGames(
+                                  customGames.filter(
+                                    (g) => g.id !== activeCustomGame.id
+                                  )
+                                );
+                                setSelectedGameTab("dash");
+                              }}
+                              className="rounded-lg bg-rose-500/20 p-1.5 text-rose-300 hover:bg-rose-500/35 cursor-pointer"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
                         </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
+                        {activeCustomGame.playUrl ? (
+                          <iframe
+                            src={activeCustomGame.playUrl}
+                            title={activeCustomGame.title}
+                            className="w-full h-[460px] rounded-xl border border-[#a78bfa]/30 bg-black"
+                          />
+                        ) : (
+                          <div className="rounded-xl bg-[#15182d] border border-white/15 p-8 text-center text-sm text-[#94a3b8]">
+                            {locale === "vi"
+                              ? "Game này chưa có Play URL, hãy mở GitHub Repo ở góc trên."
+                              : "No Play URL provided. Open the GitHub Repo above."}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
 
               {/* 2. ABOUT ME — EMBEDDED 2D PORTFOLIO WINDOW */}
               {activeApp === "about" && (
@@ -986,11 +976,10 @@ export function IkkunOS({
                             key={id}
                             type="button"
                             onClick={() => onUpdateRig({ monitorScreen: id })}
-                            className={`px-3 py-1.5 rounded-lg font-mono text-xs cursor-pointer ${
-                              rigConfig.monitorScreen === id
+                            className={`px-3 py-1.5 rounded-lg font-mono text-xs cursor-pointer ${rigConfig.monitorScreen === id
                                 ? "bg-[#7856c9] text-white"
                                 : "bg-white/5 text-[#94a3b8]"
-                            }`}
+                              }`}
                           >
                             {label}
                           </button>
@@ -1017,11 +1006,10 @@ export function IkkunOS({
                             key={id}
                             type="button"
                             onClick={() => onUpdateRig({ laptopScreen: id })}
-                            className={`px-3 py-1.5 rounded-lg font-mono text-xs cursor-pointer ${
-                              rigConfig.laptopScreen === id
+                            className={`px-3 py-1.5 rounded-lg font-mono text-xs cursor-pointer ${rigConfig.laptopScreen === id
                                 ? "bg-[#7856c9] text-white"
                                 : "bg-white/5 text-[#94a3b8]"
-                            }`}
+                              }`}
                           >
                             {label}
                           </button>
@@ -1041,11 +1029,10 @@ export function IkkunOS({
                             onClick={() => onUpdateRig({ accentColor: c.hex })}
                             title={c.name}
                             style={{ backgroundColor: c.hex }}
-                            className={`h-8 w-8 rounded-full cursor-pointer border-2 ${
-                              rigConfig.accentColor === c.hex
+                            className={`h-8 w-8 rounded-full cursor-pointer border-2 ${rigConfig.accentColor === c.hex
                                 ? "border-white scale-110"
                                 : "border-transparent opacity-75"
-                            }`}
+                              }`}
                           />
                         ))}
                       </div>
@@ -1067,11 +1054,10 @@ export function IkkunOS({
                             key={id}
                             type="button"
                             onClick={() => onUpdateRig({ deskAccessory: id })}
-                            className={`px-3 py-1.5 rounded-lg font-mono text-xs cursor-pointer ${
-                              rigConfig.deskAccessory === id
+                            className={`px-3 py-1.5 rounded-lg font-mono text-xs cursor-pointer ${rigConfig.deskAccessory === id
                                 ? "bg-[#7856c9] text-white"
                                 : "bg-white/5 text-[#94a3b8]"
-                            }`}
+                              }`}
                           >
                             {label}
                           </button>
@@ -1238,11 +1224,10 @@ export function IkkunOS({
               setStartMenuOpen((prev) => !prev);
               soundEngine.playClick();
             }}
-            className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-              startMenuOpen
+            className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${startMenuOpen
                 ? "bg-[#7dd3fc]/20 text-white border border-[#7dd3fc]/50"
                 : "bg-white/10 hover:bg-white/15 text-white border border-white/10"
-            }`}
+              }`}
           >
             <span className="grid grid-cols-2 gap-0.5">
               <span className="h-1.5 w-1.5 rounded-[1px] bg-[#7dd3fc]" />
@@ -1273,18 +1258,16 @@ export function IkkunOS({
                       openApp(item.id);
                     }
                   }}
-                  className={`relative inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
-                    isActive
+                  className={`relative inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${isActive
                       ? "bg-white/15 text-white"
                       : "bg-white/5 text-[#cbd5e1] hover:text-white hover:bg-white/10"
-                  }`}
+                    }`}
                 >
                   <Icon className="h-3.5 w-3.5 text-[#7dd3fc]" />
                   <span>{item.label}</span>
                   <span
-                    className={`absolute bottom-0.5 left-1/2 -translate-x-1/2 h-0.5 rounded-full transition-all ${
-                      isActive ? "w-4 bg-[#7dd3fc]" : "w-1.5 bg-[#94a3b8]/70"
-                    }`}
+                    className={`absolute bottom-0.5 left-1/2 -translate-x-1/2 h-0.5 rounded-full transition-all ${isActive ? "w-4 bg-[#7dd3fc]" : "w-1.5 bg-[#94a3b8]/70"
+                      }`}
                   />
                 </button>
               );
