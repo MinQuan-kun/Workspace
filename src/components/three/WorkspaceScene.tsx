@@ -1308,6 +1308,17 @@ export function WorkspaceScene() {
           if (mesh.isMesh) {
             mesh.castShadow = true;
             mesh.receiveShadow = true;
+            const mats = Array.isArray(mesh.material)
+              ? mesh.material
+              : [mesh.material];
+            for (const mat of mats) {
+              if (!mat) continue;
+              const std = mat as THREE.MeshStandardMaterial;
+              std.roughness = 0.86;
+              std.metalness = 0.08;
+              std.envMapIntensity = 0.2;
+              std.needsUpdate = true;
+            }
           }
         });
 
