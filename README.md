@@ -61,6 +61,44 @@ Open [http://localhost:3000](http://localhost:3000) (redirects automatically to 
 | Variable | Description | Default |
 | --- | --- | --- |
 | `NEXT_PUBLIC_SITE_URL` | Canonical base URL for `sitemap.xml`, `robots.txt`, and OpenGraph | `https://ikkun-portfolio.vercel.app` |
+| `NEXT_PUBLIC_ENABLE_CUSTOMIZE` | Set to `true` in `.env.local` to unlock personal Rig Studio & image/repo customization locally | `false` |
+
+---
+
+## Deployment Guide (Vercel + GitHub Actions)
+
+### Option 1: Deploy directly with Vercel (Recommended)
+1. Push your code to GitHub (`MinQuan-kun/Workspace`).
+2. Go to [vercel.com/new](https://vercel.com/new) and import the `Workspace` repository.
+3. Keep the default **Next.js** framework preset (`npm run build`).
+4. Add Environment Variable:
+   - `NEXT_PUBLIC_SITE_URL` = `https://your-domain.vercel.app` (or your custom domain).
+5. Click **Deploy**. After deployment, submit `https://your-domain.vercel.app/sitemap.xml` to Google Search Console.
+
+### Option 2: Automated CD via GitHub Actions (`.github/workflows/deploy-vercel.yml`)
+1. Run `npx vercel link` locally inside the project to get your `orgId` and `projectId` (in `.vercel/project.json`).
+2. Create a Vercel API token at **Vercel Dashboard → Account Settings → Tokens**.
+3. In your GitHub repository, go to **Settings → Secrets and variables → Actions** and add:
+   - `VERCEL_TOKEN`
+   - `VERCEL_ORG_ID`
+   - `VERCEL_PROJECT_ID`
+4. Every push to `main` will automatically run CI checks and deploy to Vercel production.
+
+---
+
+## References & 3D Model Credits
+
+### Inspiration
+- **Henry Heffernan — 3D Portfolio OS**: [henryheffernan.com](https://henryheffernan.com/) · [github.com/henryjeff/portfolio-website](https://github.com/henryjeff/portfolio-website)
+
+### 3D Models & Assets (`public/models/*.glb`)
+All models were converted and compressed to `.glb` (Draco + WebP) using `@gltf-transform/cli` and decoded at runtime with Three.js `DRACOLoader`:
+- **Acer Nitro V15 Gaming Laptop** (`nitro-v15.glb`) — Sketchfab community 3D model
+- **Razer Huntsman Mini Keyboard** (`razer-huntsman.glb`) — Sketchfab community 3D model
+- **A4Tech Bloody V7 Gaming Mouse** (`a4tech-mouse.glb`) — Sketchfab community 3D model
+- **Cyberpunk Desk / PC Tower Case** (`cyberpunk-desk.glb`) — Sketchfab community 3D model
+- **Digital Alarm Clock** (`alarm-clock.glb`) — Sketchfab community 3D model
+- **Christmas Tree & Stylized Decorations** (`christmas-tree.glb`, `christmas-decor.glb`) — Sketchfab community 3D models
 
 ---
 
