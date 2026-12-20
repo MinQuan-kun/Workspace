@@ -461,7 +461,7 @@ export function IkkunOS({
       >
         {/* Windows Desktop Shortcut Icons Grid */}
         {!(activeApp && isMaximized) && (
-          <div className="grid grid-flow-col grid-rows-4 gap-3 content-start shrink-0">
+          <div className="grid grid-flow-col grid-rows-4 auto-rows-max items-start content-start self-start gap-3 shrink-0">
             {desktopIcons.map((item) => {
               const Icon = item.icon;
               const selected = activeApp === item.id;
@@ -481,7 +481,7 @@ export function IkkunOS({
                       }
                       : undefined
                   }
-                  className={`w-24 flex flex-col items-center gap-1.5 px-2 py-2.5 rounded-xl transition-all cursor-pointer border ${selected
+                  className={`w-24 self-start flex flex-col items-center justify-start gap-1.5 px-2 py-2 rounded-xl transition-all cursor-pointer border ${selected
                       ? "shadow-lg"
                       : "hover:bg-white/10 hover:border-white/20 border-transparent"
                     }`}
