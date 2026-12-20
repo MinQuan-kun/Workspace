@@ -261,6 +261,7 @@ export function IkkunOS({
     label: string;
     windowTitle: string;
     icon: typeof Gamepad2;
+    iconImage?: string;
     gradient: string;
   }[] = [
       {
@@ -319,6 +320,7 @@ export function IkkunOS({
     label: string;
     windowTitle: string;
     icon: typeof Gamepad2;
+    iconImage?: string;
     gradient: string;
   }[] = [
       {
@@ -454,8 +456,16 @@ export function IkkunOS({
                   <div
                     className={`h-12 w-12 rounded-2xl bg-gradient-to-br ${item.gradient} p-[1px] shadow-[0_8px_20px_rgba(0,0,0,0.45)]`}
                   >
-                    <div className="h-full w-full rounded-[15px] bg-[#0d1020]/90 flex items-center justify-center">
-                      <Icon className="h-6 w-6 text-white drop-shadow" />
+                    <div className="h-full w-full rounded-[15px] bg-[#0d1020]/90 flex items-center justify-center overflow-hidden">
+                      {item.iconImage ? (
+                        <img
+                          src={item.iconImage}
+                          alt={item.label}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <Icon className="h-6 w-6 text-white drop-shadow" />
+                      )}
                     </div>
                   </div>
                   <span className="font-sans text-[11px] font-medium text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)] text-center leading-tight">
@@ -482,7 +492,15 @@ export function IkkunOS({
                   const ActiveIcon = meta?.icon || User;
                   return (
                     <>
-                      <ActiveIcon className="h-4 w-4 text-[#7dd3fc]" />
+                      {meta?.iconImage ? (
+                        <img
+                          src={meta.iconImage}
+                          alt={meta.label}
+                          className="h-4 w-4 rounded object-cover"
+                        />
+                      ) : (
+                        <ActiveIcon className="h-4 w-4 text-[#7dd3fc]" />
+                      )}
                       <span>{meta?.windowTitle}</span>
                     </>
                   );
@@ -991,8 +1009,16 @@ export function IkkunOS({
                     <div
                       className={`h-10 w-10 rounded-xl bg-gradient-to-br ${item.gradient} p-[1px]`}
                     >
-                      <div className="h-full w-full rounded-[11px] bg-[#0d1020]/90 flex items-center justify-center">
-                        <Icon className="h-5 w-5 text-white" />
+                      <div className="h-full w-full rounded-[11px] bg-[#0d1020]/90 flex items-center justify-center overflow-hidden">
+                        {item.iconImage ? (
+                          <img
+                            src={item.iconImage}
+                            alt={item.label}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <Icon className="h-5 w-5 text-white" />
+                        )}
                       </div>
                     </div>
                     <span className="text-[11px] text-[#e2e8f0] font-medium">
@@ -1087,7 +1113,15 @@ export function IkkunOS({
                       : "bg-white/5 text-[#cbd5e1] hover:text-white hover:bg-white/10"
                     }`}
                 >
-                  <Icon className="h-3.5 w-3.5 text-[#7dd3fc]" />
+                  {item.iconImage ? (
+                    <img
+                      src={item.iconImage}
+                      alt={item.label}
+                      className="h-3.5 w-3.5 rounded-sm object-cover"
+                    />
+                  ) : (
+                    <Icon className="h-3.5 w-3.5 text-[#7dd3fc]" />
+                  )}
                   <span>{item.label}</span>
                   <span
                     className={`absolute bottom-0.5 left-1/2 -translate-x-1/2 h-0.5 rounded-full transition-all ${isActive ? "w-4 bg-[#7dd3fc]" : "w-1.5 bg-[#94a3b8]/70"
