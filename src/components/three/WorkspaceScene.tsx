@@ -7,6 +7,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
+import { decompressFrames, parseGIF } from "gifuct-js";
 import {
   CSS3DObject,
   CSS3DRenderer,
@@ -1021,8 +1022,7 @@ export function WorkspaceScene() {
       standeeTex?.dispose();
       standeeCanvasTex?.dispose();
       standeeMat.dispose();
-      standeeGifFrames.forEach((f) => f.bitmap.close());
-      standeeGifFrames = [];
+      standeeFrameCanvases = [];
             customScreenTex = textureLoader.load(cfg.laptopCustomImage);
             customScreenTex.colorSpace = THREE.SRGBColorSpace;
             customScreenTex.flipY = false;
@@ -1554,19 +1554,19 @@ export function WorkspaceScene() {
     const standeeMat = new THREE.MeshBasicMaterial({
       transparent: true,
       alphaTest: 0.08,
+      side: THREE.DoubleSide,
     });
 
     let standeeTex: THREE.Texture | null = null;
     let standeeCanvasTex: THREE.CanvasTexture | null = null;
     let standeeCtx: CanvasRenderingContext2D | null = null;
-    let standeeGifFrames: GifFrameItem[] = [];
-    let standeeGifIdx = 0;
-    let standeeGifElapsed = 0;
+    let standeeFrameCanvases: HTMLCanvasElement[] = [];
+    let standeeGifIdx = -1;
 
     if (isStandeeGif) {
       const sCanvas = document.createElement("canvas");
       sCanvas.width = 512;
-      sCanvas.height = 640;
+      sCanvas.height = 512;
       standeeCtx = sCanvas.getContext("2d");
       standeeCanvasTex = new THREE.CanvasTexture(sCanvas);
       standeeCanvasTex.colorSpace = THREE.SRGBColorSpace;
@@ -1575,64 +1575,56 @@ export function WorkspaceScene() {
 
       void (async () => {
         try {
-          const ImageDecoderCtor = (
-            window as unknown as {
-              ImageDecoder?: new (init: {
-                data: BufferSource;
-                type: string;
-              }) => {
-                tracks: {
-                  ready: Promise<void>;
-                  selectedTrack?: { frameCount: number };
-                };
-                completed?: Promise<void>;
-                decode: (opts: { frameIndex: number }) => Promise<{
-                  image: {
-                    duration?: number;
-                    close: () => void;
-                  } & CanvasImageSource;
-                }>;
-                close: () => void;
-              };
-            }
-          ).ImageDecoder;
-          if (!ImageDecoderCtor) {
-            standeeTex = textureLoader.load(STANDEE_IMAGE_URL);
-            standeeTex.colorSpace = THREE.SRGBColorSpace;
-            standeeMat.map = standeeTex;
-            standeeMat.needsUpdate = true;
-            return;
-          }
           const resp = await fetch(STANDEE_IMAGE_URL);
           const buf = await resp.arrayBuffer();
-          const decoder = new ImageDecoderCtor({ data: buf, type: "image/gif" });
-          await decoder.tracks.ready;
-          if (decoder.completed) {
-            await decoder.completed.catch(() => {});
-          }
-          const count = Math.min(
-            decoder.tracks.selectedTrack?.frameCount ?? 1,
-            180
-          );
-          const decoded: GifFrameItem[] = [];
-          for (let i = 0; i < count; i++) {
-            const res = await decoder.decode({ frameIndex: i });
-            const bmp = await createImageBitmap(res.image);
-            const durMs = Math.max(
-              20,
-              Math.round((res.image.duration ?? 80000) / 1000)
+          const gif = parseGIF(buf);
+          const frames = decompressFrames(gif, true);
+          if (!frames || frames.length === 0) return;
+
+          const gw = gif.lsd.width || 512;
+          const gh = gif.lsd.height || 512;
+
+          const compCanvas = document.createElement("canvas");
+          compCanvas.width = gw;
+          compCanvas.height = gh;
+          const compCtx = compCanvas.getContext("2d");
+          const patchCanvas = document.createElement("canvas");
+          const patchCtx = patchCanvas.getContext("2d");
+          if (!compCtx || !patchCtx) return;
+
+          const builtFrames: HTMLCanvasElement[] = [];
+          for (let i = 0; i < frames.length; i++) {
+            const f = frames[i];
+            if (i > 0 && frames[i - 1].disposalType === 2) {
+              const prev = frames[i - 1].dims;
+              compCtx.clearRect(prev.left, prev.top, prev.width, prev.height);
+            }
+            patchCanvas.width = f.dims.width;
+            patchCanvas.height = f.dims.height;
+            const imgData = patchCtx.createImageData(
+              f.dims.width,
+              f.dims.height
             );
-            res.image.close();
-            decoded.push({ bitmap: bmp, durationMs: durMs });
+            imgData.data.set(f.patch);
+            patchCtx.putImageData(imgData, 0, 0);
+            compCtx.drawImage(patchCanvas, f.dims.left, f.dims.top);
+
+            const frameCopy = document.createElement("canvas");
+            frameCopy.width = gw;
+            frameCopy.height = gh;
+            frameCopy.getContext("2d")?.drawImage(compCanvas, 0, 0);
+            builtFrames.push(frameCopy);
           }
-          decoder.close();
-          if (decoded.length > 0 && standeeCtx && standeeCanvasTex) {
-            standeeGifFrames = decoded;
-            standeeCtx.clearRect(0, 0, 512, 640);
-            standeeCtx.drawImage(decoded[0].bitmap, 0, 0, 512, 640);
+
+          if (builtFrames.length > 0 && standeeCtx && standeeCanvasTex) {
+            standeeFrameCanvases = builtFrames;
+            standeeGifIdx = 0;
+            standeeCtx.clearRect(0, 0, 512, 512);
+            standeeCtx.drawImage(builtFrames[0], 0, 0, 512, 512);
             standeeCanvasTex.needsUpdate = true;
           }
-        } catch {
+        } catch (err) {
+          console.error("Standee GIF decode error:", err);
           standeeTex = textureLoader.load(STANDEE_IMAGE_URL);
           standeeTex.colorSpace = THREE.SRGBColorSpace;
           standeeMat.map = standeeTex;
@@ -1652,7 +1644,7 @@ export function WorkspaceScene() {
     scene.add(mikuGroup);
 
     const mikuAcrylic = new THREE.Mesh(
-      new THREE.BoxGeometry(0.22, 0.29, 0.014),
+      new THREE.PlaneGeometry(0.22, 0.29),
       standeeMat
     );
     mikuAcrylic.position.y = 0.145;
@@ -2002,19 +1994,18 @@ export function WorkspaceScene() {
         laptopCanvasTex.needsUpdate = true;
       }
 
-      if (standeeGifFrames.length > 1 && standeeCtx && standeeCanvasTex) {
-        standeeGifElapsed += dtMs;
-        const cur = standeeGifFrames[standeeGifIdx];
-        if (standeeGifElapsed >= cur.durationMs) {
-          standeeGifElapsed = 0;
-          standeeGifIdx = (standeeGifIdx + 1) % standeeGifFrames.length;
-          standeeCtx.clearRect(0, 0, 512, 640);
+      if (standeeFrameCanvases.length > 1 && standeeCtx && standeeCanvasTex) {
+        const nextIdx =
+          Math.floor((elapsed * 1000) / 210) % standeeFrameCanvases.length;
+        if (nextIdx !== standeeGifIdx) {
+          standeeGifIdx = nextIdx;
+          standeeCtx.clearRect(0, 0, 512, 512);
           standeeCtx.drawImage(
-            standeeGifFrames[standeeGifIdx].bitmap,
+            standeeFrameCanvases[standeeGifIdx],
             0,
             0,
             512,
-            640
+            512
           );
           standeeCanvasTex.needsUpdate = true;
         }
@@ -2140,8 +2131,7 @@ export function WorkspaceScene() {
       standeeTex?.dispose();
       standeeCanvasTex?.dispose();
       standeeMat.dispose();
-      standeeGifFrames.forEach((f) => f.bitmap.close());
-      standeeGifFrames = [];
+      standeeFrameCanvases = [];
       webglRenderer.dispose();
       webglElRef.current = null;
       cssElRef.current = null;
