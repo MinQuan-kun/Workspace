@@ -500,53 +500,14 @@ export function WorkspaceScene() {
 
     setLoadingProgress(75);
 
-    // MAIN MONITOR: VSP G2718Q1 (27" 2K QHD 3-Side Frameless + V-Shaped Stand)
+    // MAIN MONITOR: VSP G2718Q1 (27" 2K QHD 3-Side Frameless + Iiyama 3D Stand)
     const monitorGroup = new THREE.Group();
     monitorGroup.position.set(0, 1.52, -0.82);
     scene.add(monitorGroup);
 
-    // V-Shaped Gaming Stand (pushed back behind monitor, front tips aligned parallel under screen)
-    const vStandSpine = new THREE.Mesh(
-      new THREE.BoxGeometry(0.082, 0.66, 0.055),
-      darkMetalMat
-    );
-    vStandSpine.position.set(0, -0.39, -0.18);
-    vStandSpine.castShadow = true;
-    monitorGroup.add(vStandSpine);
-
-    const vNeck = new THREE.Mesh(
-      new THREE.BoxGeometry(0.11, 0.075, 0.14),
-      darkMetalMat
-    );
-    vNeck.position.set(0, -0.04, -0.11);
-    monitorGroup.add(vNeck);
-
-    const vBaseHub = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.085, 0.095, 0.024, 24),
-      darkMetalMat
-    );
-    vBaseHub.position.set(0, -0.708, -0.18);
-    vBaseHub.castShadow = true;
-    monitorGroup.add(vBaseHub);
-
-    // Curved U/V legs sweeping from rear hub forward so the two tips end parallel under the screen (z ≈ 0)
-    const standCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-0.18, -0.708, 0.0),
-      new THREE.Vector3(-0.17, -0.708, -0.09),
-      new THREE.Vector3(-0.08, -0.708, -0.17),
-      new THREE.Vector3(0, -0.708, -0.19),
-      new THREE.Vector3(0.08, -0.708, -0.17),
-      new THREE.Vector3(0.17, -0.708, -0.09),
-      new THREE.Vector3(0.18, -0.708, 0.0),
-    ]);
-    const standBaseTube = new THREE.Mesh(
-      new THREE.TubeGeometry(standCurve, 32, 0.024, 10, false),
-      darkMetalMat
-    );
-    standBaseTube.scale.set(1, 0.52, 1);
-    standBaseTube.position.y = -0.708 * (1 - 0.52);
-    standBaseTube.castShadow = true;
-    monitorGroup.add(standBaseTube);
+    const monitorStandGroup = new THREE.Group();
+    monitorStandGroup.position.set(0, 0.802, -0.97);
+    scene.add(monitorStandGroup);
 
     const bezelMat = new THREE.MeshStandardMaterial({
       color: "#0b0d14",
@@ -1117,6 +1078,135 @@ export function WorkspaceScene() {
       undefined,
       (err) => {
         console.error("Failed to load soundbar model:", err);
+      }
+    );
+
+    // Load 3D Monitor Stand Model (Iiyama GB2770HSU — isolate Stand_7, strip Monitor_0 panel/screen)
+    gltfLoader.load(
+      "/models/monitor-stand.glb",
+      (gltf) => {
+        const standModel = gltf.scene;
+        standModel.updateMatrixWorld(true);
+
+        // Strip monitor panel meshes and any triangles weighted to the Monitor_0 bone
+        standModel.traverse((child) => {
+          const mesh = child as THREE.Mesh;
+          if (!mesh.isMesh) return;
+          const mats = Array.isArray(mesh.material)
+            ? mesh.material
+            : [mesh.material];
+          const isScreenOrPanel = mats.some((m) => {
+            const name = m?.name?.toLowerCase() ?? "";
+            return (
+              name === "screen" ||
+              name === "led_light" ||
+              name === "material"
+            );
+          });
+          if (isScreenOrPanel) {
+            mesh.visible = false;
+            return;
+          }
+
+          const skinned = child as THREE.SkinnedMesh;
+          if (skinned.isSkinnedMesh && skinned.skeleton) {
+            const monitorBoneIdx = skinned.skeleton.bones.findIndex(
+              (b) => b.name.toLowerCase() === "monitor_0"
+            );
+            const geo = skinned.geometry;
+            const skinIdxAttr = geo.getAttribute("skinIndex");
+            const skinWtAttr = geo.getAttribute("skinWeight");
+            const indexAttr = geo.getIndex();
+            if (monitorBoneIdx !== -1 && skinIdxAttr && skinWtAttr && indexAttr) {
+              const isMonitorVert = (vIdx: number) => {
+                for (let k = 0; k < 4; k++) {
+                  const bone = skinIdxAttr.getComponent(vIdx, k);
+                  const weight = skinWtAttr.getComponent(vIdx, k);
+                  if (bone === monitorBoneIdx && weight > 0.25) return true;
+                }
+                return false;
+              };
+              const oldIdx = indexAttr.array;
+              const kept: number[] = [];
+              for (let i = 0; i < oldIdx.length; i += 3) {
+                const a = oldIdx[i];
+                const b = oldIdx[i + 1];
+                const c = oldIdx[i + 2];
+                if (!isMonitorVert(a) && !isMonitorVert(b) && !isMonitorVert(c)) {
+                  kept.push(a, b, c);
+                }
+              }
+              const nextGeo = geo.clone();
+              nextGeo.setIndex(kept);
+              nextGeo.computeBoundingBox();
+              nextGeo.computeBoundingSphere();
+              skinned.geometry = nextGeo;
+            }
+          }
+        });
+
+        // Face +Z (model's original front is +X)
+        standModel.rotation.y = -Math.PI / 2;
+
+        const computeStandBox = () => {
+          standModel.updateMatrixWorld(true);
+          const box = new THREE.Box3();
+          standModel.traverse((child) => {
+            const mesh = child as THREE.Mesh;
+            if (!mesh.isMesh || !mesh.visible) return;
+            const skinned = child as THREE.SkinnedMesh;
+            if (skinned.isSkinnedMesh && skinned.skeleton) {
+              skinned.skeleton.update();
+            }
+            const geo = mesh.geometry;
+            if (!geo) return;
+            const posAttr = geo.getAttribute("position");
+            const idxAttr = geo.getIndex();
+            if (!posAttr) return;
+            if (idxAttr) {
+              const arr = idxAttr.array;
+              const v = new THREE.Vector3();
+              for (let i = 0; i < arr.length; i++) {
+                if (skinned.isSkinnedMesh) {
+                  skinned.getVertexPosition(arr[i], v);
+                } else {
+                  v.fromBufferAttribute(posAttr, arr[i]);
+                }
+                v.applyMatrix4(mesh.matrixWorld);
+                box.expandByPoint(v);
+              }
+            } else {
+              box.expandByObject(mesh);
+            }
+          });
+          return box;
+        };
+
+        const rawBox = computeStandBox();
+        const rawHeight = rawBox.getSize(new THREE.Vector3()).y || 1;
+        // Scale so stand reaches from desk (y=0.802) up behind VSP rear box (y≈1.58)
+        standModel.scale.setScalar(0.78 / rawHeight);
+
+        const finalBox = computeStandBox();
+        const center = finalBox.getCenter(new THREE.Vector3());
+        standModel.position.x -= center.x;
+        standModel.position.z -= center.z;
+        standModel.position.y -= finalBox.min.y;
+
+        standModel.traverse((child) => {
+          const mesh = child as THREE.Mesh;
+          if (mesh.isMesh && mesh.visible) {
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            mesh.frustumCulled = false;
+          }
+        });
+
+        monitorStandGroup.add(standModel);
+      },
+      undefined,
+      (err) => {
+        console.error("Failed to load monitor stand model:", err);
       }
     );
 
