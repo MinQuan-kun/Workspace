@@ -260,7 +260,7 @@ export function IkkunOS({
     id: AppId;
     label: string;
     windowTitle: string;
-    icon: typeof Gamepad2;
+    icon: typeof Gamepad2 | string;
     iconImage?: string;
     gradient: string;
   }[] = [
@@ -271,7 +271,7 @@ export function IkkunOS({
           locale === "vi"
             ? "About Me — Portfolio 2D"
             : "About Me — 2D Portfolio",
-        icon: User,
+        icon: "/images/icons/about.png",
         gradient: "from-[#7856c9] to-[#7dd3fc]",
       },
       {
@@ -319,7 +319,7 @@ export function IkkunOS({
     id: AppId;
     label: string;
     windowTitle: string;
-    icon: typeof Gamepad2;
+    icon: typeof Gamepad2 | string;
     iconImage?: string;
     gradient: string;
   }[] = [
@@ -430,7 +430,10 @@ export function IkkunOS({
         {!(activeApp && isMaximized) && (
           <div className="grid grid-flow-col grid-rows-4 auto-rows-max items-start content-start self-start gap-3 shrink-0">
             {desktopIcons.map((item) => {
-              const Icon = item.icon;
+              const IconComp = typeof item.icon === "string" ? null : item.icon;
+              const imgSrc =
+                item.iconImage ??
+                (typeof item.icon === "string" ? item.icon : undefined);
               const selected = activeApp === item.id;
               return (
                 <button
@@ -457,14 +460,14 @@ export function IkkunOS({
                     className={`h-12 w-12 rounded-2xl bg-gradient-to-br ${item.gradient} p-[1px] shadow-[0_8px_20px_rgba(0,0,0,0.45)]`}
                   >
                     <div className="h-full w-full rounded-[15px] bg-[#0d1020]/90 flex items-center justify-center overflow-hidden">
-                      {item.iconImage ? (
+                      {imgSrc ? (
                         <img
-                          src={item.iconImage}
+                          src={imgSrc}
                           alt={item.label}
                           className="h-full w-full object-cover"
                         />
                       ) : (
-                        <Icon className="h-6 w-6 text-white drop-shadow" />
+                        IconComp && <IconComp className="h-6 w-6 text-white drop-shadow" />
                       )}
                     </div>
                   </div>
@@ -489,13 +492,17 @@ export function IkkunOS({
               <div className="flex items-center gap-2.5 text-xs font-medium text-[#e2e8f0]">
                 {(() => {
                   const meta = desktopIcons.find((d) => d.id === activeApp);
-                  const ActiveIcon = meta?.icon || User;
+                  const imgSrc =
+                    meta?.iconImage ??
+                    (typeof meta?.icon === "string" ? meta.icon : undefined);
+                  const ActiveIcon =
+                    meta && typeof meta.icon !== "string" ? meta.icon : User;
                   return (
                     <>
-                      {meta?.iconImage ? (
+                      {imgSrc ? (
                         <img
-                          src={meta.iconImage}
-                          alt={meta.label}
+                          src={imgSrc}
+                          alt={meta?.label ?? ""}
                           className="h-4 w-4 rounded object-cover"
                         />
                       ) : (
@@ -998,7 +1005,10 @@ export function IkkunOS({
             </div>
             <div className="grid grid-cols-3 gap-2">
               {desktopIcons.map((item) => {
-                const Icon = item.icon;
+                const IconComp = typeof item.icon === "string" ? null : item.icon;
+                const imgSrc =
+                  item.iconImage ??
+                  (typeof item.icon === "string" ? item.icon : undefined);
                 return (
                   <button
                     key={item.id}
@@ -1010,14 +1020,14 @@ export function IkkunOS({
                       className={`h-10 w-10 rounded-xl bg-gradient-to-br ${item.gradient} p-[1px]`}
                     >
                       <div className="h-full w-full rounded-[11px] bg-[#0d1020]/90 flex items-center justify-center overflow-hidden">
-                        {item.iconImage ? (
+                        {imgSrc ? (
                           <img
-                            src={item.iconImage}
+                            src={imgSrc}
                             alt={item.label}
                             className="h-full w-full object-cover"
                           />
                         ) : (
-                          <Icon className="h-5 w-5 text-white" />
+                          IconComp && <IconComp className="h-5 w-5 text-white" />
                         )}
                       </div>
                     </div>
@@ -1094,7 +1104,10 @@ export function IkkunOS({
             {openTabs.map((tabId) => {
               const item = desktopIcons.find((d) => d.id === tabId);
               if (!item) return null;
-              const Icon = item.icon;
+              const IconComp = typeof item.icon === "string" ? null : item.icon;
+              const imgSrc =
+                item.iconImage ??
+                (typeof item.icon === "string" ? item.icon : undefined);
               const isActive = activeApp === item.id;
               return (
                 <button
@@ -1113,14 +1126,14 @@ export function IkkunOS({
                       : "bg-white/5 text-[#cbd5e1] hover:text-white hover:bg-white/10"
                     }`}
                 >
-                  {item.iconImage ? (
+                  {imgSrc ? (
                     <img
-                      src={item.iconImage}
+                      src={imgSrc}
                       alt={item.label}
                       className="h-3.5 w-3.5 rounded-sm object-cover"
                     />
                   ) : (
-                    <Icon className="h-3.5 w-3.5 text-[#7dd3fc]" />
+                    IconComp && <IconComp className="h-3.5 w-3.5 text-[#7dd3fc]" />
                   )}
                   <span>{item.label}</span>
                   <span
