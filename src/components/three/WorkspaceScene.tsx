@@ -104,6 +104,8 @@ export function WorkspaceScene() {
   const rigConfigRef = useRef<RigConfig>(DEFAULT_RIG_CONFIG);
   const webglElRef = useRef<HTMLCanvasElement | null>(null);
   const cssElRef = useRef<HTMLElement | null>(null);
+  const osMountElRef = useRef<HTMLDivElement | null>(null);
+  const laptopOsMountElRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     isLoadingRef.current = isLoading;
@@ -159,6 +161,16 @@ export function WorkspaceScene() {
       const inScreen = cameraMode === "monitor" || cameraMode === "laptop";
       webglElRef.current.style.pointerEvents = inScreen ? "none" : "auto";
       cssElRef.current.style.pointerEvents = inScreen ? "auto" : "none";
+      cssElRef.current.scrollLeft = 0;
+      cssElRef.current.scrollTop = 0;
+    }
+    if (osMountElRef.current) {
+      osMountElRef.current.style.pointerEvents =
+        cameraMode === "monitor" ? "auto" : "none";
+    }
+    if (laptopOsMountElRef.current) {
+      laptopOsMountElRef.current.style.pointerEvents =
+        cameraMode === "laptop" ? "auto" : "none";
     }
   }, [cameraMode]);
 
@@ -230,8 +242,14 @@ export function WorkspaceScene() {
     cssRenderer.setSize(width, height);
     cssRenderer.domElement.style.position = "absolute";
     cssRenderer.domElement.style.inset = "0";
+    cssRenderer.domElement.style.overflow = "hidden";
     cssRenderer.domElement.style.zIndex = "1";
     cssRenderer.domElement.style.pointerEvents = "none";
+    const resetCssScroll = () => {
+      cssRenderer.domElement.scrollLeft = 0;
+      cssRenderer.domElement.scrollTop = 0;
+    };
+    cssRenderer.domElement.addEventListener("scroll", resetCssScroll);
     cssElRef.current = cssRenderer.domElement;
     container.appendChild(cssRenderer.domElement);
 
@@ -527,17 +545,18 @@ export function WorkspaceScene() {
     crtBackShell.castShadow = true;
     monitorGroup.add(crtBackShell);
 
-    // Live CSS3D Screen fitted inside 3-side frameless VSP G2718Q1 (1.72 x 0.944)
+    // Live CSS3D Screen fitted inside 3-side frameless VSP G2718Q1 (1.715 x 0.944) with uniform scale
     const osMount = document.createElement("div");
     osMount.style.width = "1280px";
-    osMount.style.height = "800px";
+    osMount.style.height = "704px";
     osMount.style.overflow = "hidden";
     osMount.style.backfaceVisibility = "hidden";
-    osMount.style.pointerEvents = "auto";
+    osMount.style.pointerEvents = "none";
+    osMountElRef.current = osMount;
     setOsContainer(osMount);
 
     const cssObject = new CSS3DObject(osMount);
-    cssObject.scale.set(0.00134, 0.00118, 0.00126);
+    cssObject.scale.setScalar(0.00134);
     cssObject.position.set(0, 0.014, 0.023);
     monitorGroup.add(cssObject);
 
@@ -561,7 +580,8 @@ export function WorkspaceScene() {
     laptopOsMount.style.height = "800px";
     laptopOsMount.style.overflow = "hidden";
     laptopOsMount.style.backfaceVisibility = "hidden";
-    laptopOsMount.style.pointerEvents = "auto";
+    laptopOsMount.style.pointerEvents = "none";
+    laptopOsMountElRef.current = laptopOsMount;
     setLaptopOsContainer(laptopOsMount);
     let laptopScreenHole: THREE.Mesh | null = null;
     const laptopCamPos = new THREE.Vector3(1.12, 1.15, 0.25);
@@ -642,41 +662,83 @@ export function WorkspaceScene() {
         hoverExitTimer = null;
       }
     };
-    const onOsMouseEnter = () => {
-      cancelHoverExit();
-      if (
-        cameraModeRef.current === "monitor" ||
-        cameraModeRef.current === "laptop"
-      ) {
-        hasEnteredMonitorRef.current = true;
+    const isInsideProjectedScreen = (
+      mesh: THREE.Object3D,
+      clientX: number,
+      clientY: number,
+      padPx = 90
+    ) => {
+      const rect = webglRenderer.domElement.getBoundingClientRect();
+      const box = new THREE.Box3().setFromObject(mesh);
+      const pts = [
+        new THREE.Vector3(box.min.x, box.min.y, box.min.z),
+        new THREE.Vector3(box.min.x, box.min.y, box.max.z),
+        new THREE.Vector3(box.min.x, box.max.y, box.min.z),
+        new THREE.Vector3(box.min.x, box.max.y, box.max.z),
+        new THREE.Vector3(box.max.x, box.min.y, box.min.z),
+        new THREE.Vector3(box.max.x, box.min.y, box.max.z),
+        new THREE.Vector3(box.max.x, box.max.y, box.min.z),
+        new THREE.Vector3(box.max.x, box.max.y, box.max.z),
+      ];
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minY = Infinity;
+      let maxY = -Infinity;
+      for (const p of pts) {
+        p.project(camera);
+        const sx = (p.x * 0.5 + 0.5) * rect.width + rect.left;
+        const sy = (-p.y * 0.5 + 0.5) * rect.height + rect.top;
+        minX = Math.min(minX, sx);
+        maxX = Math.max(maxX, sx);
+        minY = Math.min(minY, sy);
+        maxY = Math.max(maxY, sy);
       }
+      return (
+        clientX >= minX - padPx &&
+        clientX <= maxX + padPx &&
+        clientY >= minY - padPx &&
+        clientY <= maxY + padPx
+      );
     };
-    const onOsMouseLeave = (e: MouseEvent) => {
-      const next = e.relatedTarget as HTMLElement | null;
-      if (next?.closest?.("[data-workspace-hud='true']")) {
+    const onWindowPointerMove = (e: PointerEvent) => {
+      const mode = cameraModeRef.current;
+      if (mode !== "monitor" && mode !== "laptop") return;
+      if (e.buttons !== 0 || Date.now() - lastHoverEnterRef.current < 850) {
         return;
       }
+      const targetEl = e.target as HTMLElement | null;
       if (
-        (cameraModeRef.current === "monitor" ||
-          cameraModeRef.current === "laptop") &&
-        hasEnteredMonitorRef.current &&
-        Date.now() - lastHoverEnterRef.current > 750
+        targetEl &&
+        (osMount.contains(targetEl) ||
+          laptopOsMount.contains(targetEl) ||
+          targetEl.closest?.("[data-workspace-hud='true']"))
       ) {
         cancelHoverExit();
+        return;
+      }
+      const activePlane = mode === "monitor" ? screenHole : laptopScreenHole;
+      if (
+        activePlane &&
+        isInsideProjectedScreen(activePlane, e.clientX, e.clientY, 90)
+      ) {
+        cancelHoverExit();
+        return;
+      }
+      if (!hoverExitTimer) {
         hoverExitTimer = setTimeout(() => {
-          lastHoverExitRef.current = Date.now();
-          hasEnteredMonitorRef.current = false;
-          setCameraMode("room");
-        }, 220);
+          hoverExitTimer = null;
+          if (cameraModeRef.current === mode) {
+            lastHoverExitRef.current = Date.now();
+            hasEnteredMonitorRef.current = false;
+            setCameraMode("room");
+          }
+        }, 260);
       }
     };
     webglRenderer.domElement.addEventListener("pointerdown", onPointerDown);
     webglRenderer.domElement.addEventListener("pointerup", onPointerUp);
     webglRenderer.domElement.addEventListener("pointermove", onCanvasPointerMove);
-    osMount.addEventListener("mouseenter", onOsMouseEnter);
-    osMount.addEventListener("mouseleave", onOsMouseLeave);
-    laptopOsMount.addEventListener("mouseenter", onOsMouseEnter);
-    laptopOsMount.addEventListener("mouseleave", onOsMouseLeave);
+    window.addEventListener("pointermove", onWindowPointerMove);
 
     // GAMING LAPTOP ON THE RIGHT (Real Acer Nitro V15 3D Model via GLTFLoader)
     const laptopGroup = new THREE.Group();
@@ -1881,10 +1943,9 @@ export function WorkspaceScene() {
         "pointermove",
         onCanvasPointerMove
       );
-      osMount.removeEventListener("mouseenter", onOsMouseEnter);
-      osMount.removeEventListener("mouseleave", onOsMouseLeave);
-      laptopOsMount.removeEventListener("mouseenter", onOsMouseEnter);
-      laptopOsMount.removeEventListener("mouseleave", onOsMouseLeave);
+      window.removeEventListener("pointermove", onWindowPointerMove);
+      cssRenderer.domElement.removeEventListener("scroll", resetCssScroll);
+      cancelHoverExit();
       cancelAnimationFrame(rafId);
       dracoLoader.dispose();
       controls.dispose();
@@ -1904,6 +1965,8 @@ export function WorkspaceScene() {
       webglRenderer.dispose();
       webglElRef.current = null;
       cssElRef.current = null;
+      osMountElRef.current = null;
+      laptopOsMountElRef.current = null;
       setOsContainer(null);
       setLaptopOsContainer(null);
       if (webglRenderer.domElement.parentNode === container) {

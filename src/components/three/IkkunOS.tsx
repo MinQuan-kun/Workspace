@@ -380,7 +380,7 @@ export function IkkunOS({
       onClick={() => {
         if (!isFocused) onFocusMonitor();
       }}
-      className="relative w-[1280px] h-[800px] bg-[#080910] text-[#f5f3ff] overflow-hidden select-none flex flex-col justify-between font-sans"
+      className="relative w-full h-full bg-[#080910] text-[#f5f3ff] overflow-hidden select-none flex flex-col justify-between font-sans"
     >
       {/* Configurable Wallpaper (Synced from workspace-config.json) */}
       <img
@@ -458,7 +458,7 @@ export function IkkunOS({
       {/* Desktop Workspace */}
       <div
         onClick={() => setStartMenuOpen(false)}
-        className={`relative z-10 flex-1 overflow-hidden ${activeApp && isMaximized ? "p-0" : "p-5 flex gap-5"
+        className={`relative z-10 flex-1 overflow-hidden ${activeApp && isMaximized ? "p-2 flex flex-col" : "p-5 flex gap-5"
           }`}
       >
         {/* Windows Desktop Shortcut Icons Grid */}
@@ -523,7 +523,7 @@ export function IkkunOS({
               }`}
           >
             {/* Windows Title Bar */}
-            <div className="h-10 pl-4 pr-2 bg-[#13172b]/95 border-b border-white/10 flex items-center justify-between shrink-0">
+            <div className="relative z-20 h-11 pl-4 pr-3 bg-[#13172b]/95 border-b border-white/10 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2.5 text-xs font-medium text-[#e2e8f0]">
                 {(() => {
                   const meta = desktopIcons.find((d) => d.id === activeApp);
@@ -548,12 +548,12 @@ export function IkkunOS({
                   );
                 })()}
               </div>
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={minimizeApp}
                   title={locale === "vi" ? "Thu nhỏ xuống Taskbar" : "Minimize"}
-                  className="h-7 w-8 rounded-md hover:bg-white/10 flex items-center justify-center text-[#94a3b8] hover:text-white cursor-pointer"
+                  className="h-8 w-9 rounded-md hover:bg-white/10 flex items-center justify-center text-[#94a3b8] hover:text-white cursor-pointer"
                 >
                   <Minus className="h-3.5 w-3.5" />
                 </button>
@@ -572,7 +572,7 @@ export function IkkunOS({
                         ? "Phóng to"
                         : "Maximize"
                   }
-                  className="h-7 w-8 rounded-md hover:bg-white/10 flex items-center justify-center text-[#94a3b8] hover:text-white cursor-pointer"
+                  className="h-8 w-9 rounded-md hover:bg-white/10 flex items-center justify-center text-[#94a3b8] hover:text-white cursor-pointer"
                 >
                   {isMaximized ? (
                     <svg
@@ -593,7 +593,7 @@ export function IkkunOS({
                   type="button"
                   onClick={() => closeApp(activeApp)}
                   title={locale === "vi" ? "Đóng cửa sổ" : "Close"}
-                  className="h-7 w-8 rounded-md hover:bg-rose-500/80 flex items-center justify-center text-[#94a3b8] hover:text-white cursor-pointer transition-colors"
+                  className="h-8 w-9 rounded-md hover:bg-rose-500/80 flex items-center justify-center text-[#94a3b8] hover:text-white cursor-pointer transition-colors"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -1049,7 +1049,7 @@ export function IkkunOS({
                     key={aboutReloadKey}
                     src="https://minquan-kun.github.io/Portfolio/"
                     title="Ikkun 2D Portfolio"
-                    className="w-full flex-1 min-h-[540px] rounded-lg border border-white/15 bg-[#080910]"
+                    className="w-full flex-1 min-h-0 rounded-lg border border-white/15 bg-[#080910]"
                   />
                 </div>
               )}
