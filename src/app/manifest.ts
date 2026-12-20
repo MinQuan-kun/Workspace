@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "IKKUN.OS — 3D Interactive Developer Portfolio",
-    short_name: "IKKUN.OS",
+    name: "Ikkun - workspace",
+    short_name: "Ikkun - workspace",
     description:
       "Interactive 3D desk setup & Windows-style developer portfolio of Nguyen Huu Minh Quan (Ikkun).",
     start_url: "/en/3d",

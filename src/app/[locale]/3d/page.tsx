@@ -16,13 +16,13 @@ export default async function ThreeDWorkspacePage({
       <section className="sr-only" aria-label="Developer Portfolio Summary">
         <h1>
           {lang === "vi"
-            ? "Nguyễn Hữu Minh Quân (Ikkun) — Portfolio 3D Tương Tác"
-            : "Nguyen Huu Minh Quan (Ikkun) — Interactive 3D Developer Portfolio"}
+            ? "Ikkun - workspace — Nguyễn Hữu Minh Quân"
+            : "Ikkun - workspace — Nguyen Huu Minh Quan"}
         </h1>
         <p>
           {lang === "vi"
-            ? "Sinh viên Công nghệ Thông tin (HCMUE), lập trình viên Full-Stack Web & Game Developer. Khám phá góc máy 3D IKKUN.OS, chơi mini-game và nghe nhạc trực tiếp."
-            : "IT student at HCMUE, Full-Stack Web & Game Developer. Explore the interactive 3D IKKUN.OS desk workspace, playable mini-games, and music laptop."}
+            ? "Sinh viên Công nghệ Thông tin (HCMUE), lập trình viên Full-Stack Web & Game Developer. Khám phá góc máy 3D Ikkun - workspace, chơi mini-game và nghe nhạc trực tiếp."
+            : "IT student at HCMUE, Full-Stack Web & Game Developer. Explore the interactive 3D Ikkun - workspace, playable mini-games, and music laptop."}
         </p>
         <p>
           {CONTACT_INFO.name} · {CONTACT_INFO.email} · {CONTACT_INFO.github}

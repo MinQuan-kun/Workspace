@@ -57,7 +57,7 @@ export async function generateMetadata({
     metadataBase: new URL(siteUrl),
     title: {
       default: title,
-      template: "%s | IKKUN.OS",
+      template: "%s | Ikkun - workspace",
     },
     description,
     keywords: [
@@ -89,7 +89,7 @@ export async function generateMetadata({
       locale: locale === "vi" ? "vi_VN" : "en_US",
       alternateLocale: locale === "vi" ? ["en_US"] : ["vi_VN"],
       url: canonicalPath,
-      siteName: "IKKUN.OS — 3D Developer Portfolio",
+      siteName: "Ikkun - workspace",
       title,
       description,
       images: [
@@ -97,7 +97,7 @@ export async function generateMetadata({
           url: "/images/screen/main_screen.jpg",
           width: 1200,
           height: 630,
-          alt: "IKKUN.OS 3D Interactive Workspace",
+          alt: "Ikkun - workspace",
         },
       ],
     },
@@ -159,7 +159,7 @@ export default async function LocaleLayout({
       },
       {
         "@type": "WebSite",
-        name: "IKKUN.OS — 3D Developer Portfolio",
+        name: "Ikkun - workspace",
         url: `${siteUrl}/${locale}/3d`,
         inLanguage: locale === "vi" ? "vi-VN" : "en-US",
       },
