@@ -13,7 +13,7 @@ import {
   CSS3DRenderer,
 } from "three/examples/jsm/renderers/CSS3DRenderer.js";
 import { useLocale } from "next-intl";
-import { Snowflake, Volume2, VolumeX } from "lucide-react";
+import { Volume2, VolumeX } from "lucide-react";
 import { IkkunOS } from "@/components/three/IkkunOS";
 import { Loading3DScreen } from "@/components/three/Loading3DScreen";
 import {
@@ -238,33 +238,16 @@ export function WorkspaceScene() {
     controls.minAzimuthAngle = -Math.PI / 3.2;
     controls.maxAzimuthAngle = Math.PI / 3.4;
 
-    // Realistic Multi-Point Lighting
-    const ambientLight = new THREE.AmbientLight("#c4b5fd", 0.35);
+    // Balanced Room Lighting (no lamp glow / spotlight effects)
+    const ambientLight = new THREE.AmbientLight("#c4b5fd", 0.55);
     scene.add(ambientLight);
 
-    const keyLight = new THREE.DirectionalLight("#fff8f0", 1.25);
+    const keyLight = new THREE.DirectionalLight("#fff8f0", 1.45);
     keyLight.position.set(2.2, 5.0, 4.2);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(1024, 1024);
     keyLight.shadow.bias = -0.0004;
     scene.add(keyLight);
-
-    const backWallGlow = new THREE.PointLight("#7856c9", 6.5, 8.5);
-    backWallGlow.position.set(0.35, 1.05, -1.28);
-    scene.add(backWallGlow);
-
-    const lightbarSpot = new THREE.SpotLight(
-      "#f8fafc",
-      3.8,
-      4.5,
-      Math.PI / 3,
-      0.6,
-      1.2
-    );
-    lightbarSpot.position.set(0, 2.15, -0.65);
-    lightbarSpot.target.position.set(0.15, 0.8, -0.18);
-    scene.add(lightbarSpot);
-    scene.add(lightbarSpot.target);
 
     const pcInternalLight = new THREE.PointLight("#a78bfa", 2.8, 3.2);
     pcInternalLight.position.set(-1.72, 1.15, -0.2);
@@ -526,13 +509,6 @@ export function WorkspaceScene() {
     );
     lightBarTube.rotation.z = Math.PI / 2;
     lightBarGroup.add(lightBarTube);
-
-    const lightBarGlow = new THREE.Mesh(
-      new THREE.BoxGeometry(0.98, 0.009, 0.018),
-      new THREE.MeshBasicMaterial({ color: "#f8fafc" })
-    );
-    lightBarGlow.position.y = -0.016;
-    lightBarGroup.add(lightBarGlow);
 
     const crtBackShell = new THREE.Mesh(
       new THREE.BoxGeometry(1.52, 0.9, 0.55),
@@ -1702,7 +1678,6 @@ export function WorkspaceScene() {
       const cfg = rigConfigRef.current;
 
       accentBasicMat.color.set(cfg.accentColor);
-      backWallGlow.color.set(cfg.accentColor);
       pcInternalLight.color.set(cfg.accentColor);
 
       crtBackShell.visible = false;
@@ -1710,24 +1685,21 @@ export function WorkspaceScene() {
       bezelMat.color.set("#0b0d14");
 
       mikuGroup.visible = true;
-      christmasGroup.visible = cfg.christmasEvent;
+      christmasGroup.visible = true;
 
-      if (cfg.christmasEvent) {
-        fairyBulbs.forEach((b) => {
-          const scale = 0.82 + Math.sin(elapsed * 4 + b.phase) * 0.25;
-          b.mesh.scale.setScalar(scale);
-        });
-        const posArr = snowGeo.attributes.position
-          .array as Float32Array;
-        for (let s = 0; s < snowCount; s++) {
-          posArr[s * 3 + 1] -= 0.008;
-          posArr[s * 3] += Math.sin(elapsed + s) * 0.0015;
-          if (posArr[s * 3 + 1] < 0.05) {
-            posArr[s * 3 + 1] = 4.2;
-          }
+      fairyBulbs.forEach((b) => {
+        const scale = 0.82 + Math.sin(elapsed * 4 + b.phase) * 0.25;
+        b.mesh.scale.setScalar(scale);
+      });
+      const posArr = snowGeo.attributes.position.array as Float32Array;
+      for (let s = 0; s < snowCount; s++) {
+        posArr[s * 3 + 1] -= 0.008;
+        posArr[s * 3] += Math.sin(elapsed + s) * 0.0015;
+        if (posArr[s * 3 + 1] < 0.05) {
+          posArr[s * 3 + 1] = 4.2;
         }
-        snowGeo.attributes.position.needsUpdate = true;
       }
+      snowGeo.attributes.position.needsUpdate = true;
 
       const sec = Math.floor(elapsed);
       if (sec !== lastClockUpdate) {
@@ -1772,9 +1744,6 @@ export function WorkspaceScene() {
           }
         }
       }
-
-      backWallGlow.intensity = 6.5;
-      lightbarSpot.intensity = 3.8;
 
       const mode = cameraModeRef.current;
       if (mode === "monitor") {
@@ -1966,20 +1935,6 @@ export function WorkspaceScene() {
             ) : (
               <VolumeX className="h-4 w-4 text-muted" />
             )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              updateRig({ christmasEvent: !rigConfig.christmasEvent })
-            }
-            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 font-mono text-xs uppercase tracking-wider transition-all cursor-pointer ${rigConfig.christmasEvent
-              ? "bg-emerald-600/85 text-white border border-amber-300/60 shadow-[0_0_16px_rgba(16,185,129,0.45)]"
-              : "glass-panel text-muted hover:text-white"
-              }`}
-          >
-            <Snowflake className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Event: Noel</span>
           </button>
         </div>
       </div>
