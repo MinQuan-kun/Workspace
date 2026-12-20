@@ -575,7 +575,14 @@ export function IkkunOS({
 
             {/* App Content */}
             <div
-              className={`flex-1 overflow-y-auto ${activeApp === "about" ? "p-3 flex flex-col" : "p-5"
+              className={`flex-1 overflow-y-auto ${activeApp === "about" ||
+                  activeApp === "games" ||
+                  activeApp === "game-dash" ||
+                  activeApp === "game-platformer" ||
+                  activeApp === "game-usagimon" ||
+                  activeApp === "game-mikupix"
+                  ? "p-4 flex flex-col"
+                  : "p-5"
                 }`}
             >
               {/* 1. GAMES (INDIVIDUAL GAME APPS + REPO GAMES) */}
@@ -584,7 +591,7 @@ export function IkkunOS({
                 activeApp === "game-platformer" ||
                 activeApp === "game-usagimon" ||
                 activeApp === "game-mikupix") && (
-                  <div className="space-y-4">
+                  <div className="flex-1 flex flex-col gap-3 min-h-0">
                     {activeApp === "games" && (
                       <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
                         <div className="flex flex-wrap gap-2">
@@ -734,8 +741,8 @@ export function IkkunOS({
                     )}
 
                     {selectedGameTab === "platformer" && (
-                      <div className="space-y-3">
-                        <div className="flex items-center justify-between">
+                      <div className="flex-1 flex flex-col gap-2.5 min-h-0">
+                        <div className="flex items-center justify-between shrink-0">
                           <div>
                             <h3 className="font-bold text-base text-white">
                               Basic Platformer — Unity WebGL Build
@@ -767,7 +774,9 @@ export function IkkunOS({
                         <iframe
                           src="https://gamebeta2d.netlify.app"
                           title="Basic Platformer WebGL"
-                          className="w-full h-[460px] rounded-xl border border-[#a78bfa]/30 bg-black"
+                          loading="lazy"
+                          allow="fullscreen; autoplay; gamepad"
+                          className="w-full flex-1 min-h-[460px] rounded-xl border border-[#a78bfa]/30 bg-black"
                         />
                       </div>
                     )}
@@ -810,8 +819,8 @@ export function IkkunOS({
                     )}
 
                     {selectedGameTab === "mikupix" && (
-                      <div className="space-y-3">
-                        <div className="flex items-center justify-between">
+                      <div className="flex-1 flex flex-col gap-2.5 min-h-0">
+                        <div className="flex items-center justify-between shrink-0">
                           <span className="font-mono text-xs text-[#7dd3fc]">
                             MikuPix — Interactive Intro Board Creator
                           </span>
@@ -827,14 +836,16 @@ export function IkkunOS({
                         <iframe
                           src="https://minquan-kun.github.io/MikuPix/"
                           title="MikuPix"
-                          className="w-full h-[460px] rounded-xl border border-[#a78bfa]/30 bg-white"
+                          loading="lazy"
+                          allow="fullscreen; autoplay; gamepad"
+                          className="w-full flex-1 min-h-[460px] rounded-xl border border-[#a78bfa]/30 bg-white"
                         />
                       </div>
                     )}
 
                     {activeCustomGame && (
-                      <div className="space-y-3">
-                        <div className="flex items-center justify-between">
+                      <div className="flex-1 flex flex-col gap-2.5 min-h-0">
+                        <div className="flex items-center justify-between shrink-0">
                           <div>
                             <h3 className="font-bold text-base text-white">
                               {activeCustomGame.title}
@@ -872,7 +883,9 @@ export function IkkunOS({
                           <iframe
                             src={activeCustomGame.playUrl}
                             title={activeCustomGame.title}
-                            className="w-full h-[460px] rounded-xl border border-[#a78bfa]/30 bg-black"
+                            loading="lazy"
+                            allow="fullscreen; autoplay; gamepad"
+                            className="w-full flex-1 min-h-[460px] rounded-xl border border-[#a78bfa]/30 bg-black"
                           />
                         ) : (
                           <div className="rounded-xl bg-[#15182d] border border-white/15 p-8 text-center text-sm text-[#94a3b8]">
