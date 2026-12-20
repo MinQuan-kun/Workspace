@@ -94,7 +94,7 @@ export async function generateMetadata({
       description,
       images: [
         {
-          url: "/images/hero/hero-bg.jpg",
+          url: "/images/screen/main_screen.jpg",
           width: 1200,
           height: 630,
           alt: "IKKUN.OS 3D Interactive Workspace",
@@ -105,7 +105,7 @@ export async function generateMetadata({
       card: "summary_large_image",
       title,
       description,
-      images: ["/images/hero/hero-bg.jpg"],
+      images: ["/images/screen/main_screen.jpg"],
     },
     robots: {
       index: true,
