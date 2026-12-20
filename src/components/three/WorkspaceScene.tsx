@@ -1480,7 +1480,8 @@ export function WorkspaceScene() {
             .clone()
             .addScaledVector(avgNormal, 0.004);
 
-          // Darken underlying Nitro display material so no old texture bleeds around edges
+          // Hide original Nitro display mesh so it never occludes the CSS3D IKKUN.OS screen
+          disp.visible = false;
           if (laptopDisplayMat) {
             laptopDisplayMat.map = null;
             laptopDisplayMat.emissiveMap = null;
@@ -1499,6 +1500,7 @@ export function WorkspaceScene() {
           laptopCssObject.position.copy(screenPos);
           laptopCssObject.quaternion.copy(planeQuat);
           laptopTiltPivot.add(laptopCssObject);
+          markCssDirty();
 
           laptopScreenHole = new THREE.Mesh(
             new THREE.PlaneGeometry(planeW * 0.96, planeH * 0.95),
@@ -1762,7 +1764,10 @@ export function WorkspaceScene() {
     let lastFrameTime = performance.now();
 
     const lastCssMatrix = new THREE.Matrix4();
-    let cssRenderedOnce = false;
+    let cssDirty = true;
+    const markCssDirty = () => {
+      cssDirty = true;
+    };
 
     const animate = () => {
       if (document.hidden) {
@@ -2000,10 +2005,10 @@ export function WorkspaceScene() {
 
       webglRenderer.render(scene, camera);
       camera.updateMatrixWorld();
-      if (!cssRenderedOnce || !lastCssMatrix.equals(camera.matrixWorld)) {
+      if (cssDirty || !lastCssMatrix.equals(camera.matrixWorld)) {
         cssRenderer.render(scene, camera);
         lastCssMatrix.copy(camera.matrixWorld);
-        cssRenderedOnce = true;
+        cssDirty = false;
       }
 
       if (assetsReady && !firstFrameAfterLoad) {

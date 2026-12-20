@@ -28,8 +28,10 @@ export const DEFAULT_RIG_CONFIG: RigConfig = {
   caseStyle: "cyber-glass",
   accentColor: "#7856c9",
   deskAccessory: "both",
-  monitorScreen: "hero-art",
-  laptopScreen: "monday-clock",
+  monitorScreen: "custom",
+  monitorCustomImage: "/images/screen/main_screen.jpg",
+  laptopScreen: "custom",
+  laptopCustomImage: "/images/screen/laptop_screen.jpg",
   lampOn: true,
   soundEnabled: false,
   christmasEvent: true,
@@ -43,7 +45,7 @@ export const ACCENT_PRESETS = [
   { name: "Solar Amber", hex: "#f59e0b" },
 ];
 
-export const RIG_STORAGE_KEY = "ikkun-3d-rig-v2";
+export const RIG_STORAGE_KEY = "ikkun-3d-rig-v3";
 
 // Disabled on public/GitHub/production builds unless NEXT_PUBLIC_ENABLE_CUSTOMIZE=true in .env.local
 export const ALLOW_PERSONAL_CUSTOMIZE =
