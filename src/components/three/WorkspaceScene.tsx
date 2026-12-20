@@ -634,7 +634,15 @@ export function WorkspaceScene() {
         setCameraMode("laptop");
       }
     };
+    let hoverExitTimer: ReturnType<typeof setTimeout> | null = null;
+    const cancelHoverExit = () => {
+      if (hoverExitTimer) {
+        clearTimeout(hoverExitTimer);
+        hoverExitTimer = null;
+      }
+    };
     const onOsMouseEnter = () => {
+      cancelHoverExit();
       if (
         cameraModeRef.current === "monitor" ||
         cameraModeRef.current === "laptop"
@@ -642,16 +650,23 @@ export function WorkspaceScene() {
         hasEnteredMonitorRef.current = true;
       }
     };
-    const onOsMouseLeave = () => {
+    const onOsMouseLeave = (e: MouseEvent) => {
+      const next = e.relatedTarget as HTMLElement | null;
+      if (next?.closest?.("[data-workspace-hud='true']")) {
+        return;
+      }
       if (
         (cameraModeRef.current === "monitor" ||
           cameraModeRef.current === "laptop") &&
         hasEnteredMonitorRef.current &&
         Date.now() - lastHoverEnterRef.current > 750
       ) {
-        lastHoverExitRef.current = Date.now();
-        hasEnteredMonitorRef.current = false;
-        setCameraMode("room");
+        cancelHoverExit();
+        hoverExitTimer = setTimeout(() => {
+          lastHoverExitRef.current = Date.now();
+          hasEnteredMonitorRef.current = false;
+          setCameraMode("room");
+        }, 220);
       }
     };
     webglRenderer.domElement.addEventListener("pointerdown", onPointerDown);
@@ -1936,8 +1951,12 @@ export function WorkspaceScene() {
           laptopOsContainer
         )}
 
-      {/* Top HUD Controls */}
-      <div className="pointer-events-none fixed top-0 inset-x-0 z-30 p-4 sm:p-6 flex items-center justify-end gap-3">
+      {/* Top HUD Controls (moves to left when zoomed into a screen so top-right window buttons are never blocked) */}
+      <div
+        data-workspace-hud="true"
+        className={`pointer-events-none fixed top-0 inset-x-0 z-30 p-4 sm:p-6 flex items-center gap-3 ${cameraMode === "room" ? "justify-end" : "justify-start"
+          }`}
+      >
         <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-2">
           <button
             type="button"

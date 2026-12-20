@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ExternalLink,
   Gamepad2,
@@ -66,7 +66,7 @@ function resolveMusicSource(raw: string): {
   if (ytMatch?.[1]) {
     return {
       kind: "iframe",
-      src: `https://www.youtube.com/embed/${ytMatch[1]}?autoplay=1`,
+      src: `https://www.youtube.com/embed/${ytMatch[1]}?autoplay=1&enablejsapi=1`,
     };
   }
   if (url.includes("open.spotify.com/") && !url.includes("/embed/")) {
@@ -114,6 +114,31 @@ export function IkkunOS({
   const [activeMusicUrl, setActiveMusicUrl] = useState(
     "https://www.youtube.com/watch?v=jfKfPfyJRdk"
   );
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const musicIframeRef = useRef<HTMLIFrameElement | null>(null);
+
+  const syncMusicMute = () => {
+    const muted = !rigConfig.soundEnabled;
+    if (audioRef.current) {
+      audioRef.current.muted = muted;
+    }
+    const win = musicIframeRef.current?.contentWindow;
+    if (win) {
+      win.postMessage(
+        JSON.stringify({
+          event: "command",
+          func: muted ? "mute" : "unMute",
+          args: [],
+        }),
+        "*"
+      );
+    }
+  };
+
+  useEffect(() => {
+    syncMusicMute();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rigConfig.soundEnabled, activeMusicUrl]);
 
   useEffect(() => {
     const id = setTimeout(() => {
@@ -1081,8 +1106,10 @@ export function IkkunOS({
                           {resolved.src}
                         </div>
                         <audio
+                          ref={audioRef}
                           key={resolved.src}
                           src={resolved.src}
+                          muted={!rigConfig.soundEnabled}
                           controls
                           autoPlay
                           className="w-full"
@@ -1090,8 +1117,10 @@ export function IkkunOS({
                       </div>
                     ) : resolved?.kind === "iframe" ? (
                       <iframe
+                        ref={musicIframeRef}
                         key={resolved.src}
                         src={resolved.src}
+                        onLoad={syncMusicMute}
                         title="Laptop Music Player"
                         allow="autoplay; encrypted-media; picture-in-picture"
                         allowFullScreen

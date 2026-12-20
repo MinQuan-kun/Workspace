@@ -2,10 +2,25 @@
 
 class SoundEngine {
   private ctx: AudioContext | null = null;
-  public enabled = false;
+  private _enabled = false;
+
+  get enabled() {
+    return this._enabled;
+  }
+
+  set enabled(val: boolean) {
+    this._enabled = val;
+    if (this.ctx) {
+      if (!val && this.ctx.state === "running") {
+        this.ctx.suspend().catch(() => {});
+      } else if (val && this.ctx.state === "suspended") {
+        this.ctx.resume().catch(() => {});
+      }
+    }
+  }
 
   private getContext(): AudioContext | null {
-    if (!this.enabled || typeof window === "undefined") return null;
+    if (!this._enabled || typeof window === "undefined") return null;
     if (!this.ctx) {
       const AudioCtx =
         window.AudioContext ||
