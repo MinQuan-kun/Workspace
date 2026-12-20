@@ -370,6 +370,7 @@ export function WorkspaceScene() {
     };
     loadingManager.onLoad = () => {
       assetsReady = true;
+      webglRenderer.compile(scene, camera);
       setLoadingProgress(100);
       setLoadingLogs((prev) => [
         ...prev.slice(-7),
@@ -1760,8 +1761,16 @@ export function WorkspaceScene() {
     let lastClockUpdate = -1;
     let lastFrameTime = performance.now();
 
+    const lastCssMatrix = new THREE.Matrix4();
+    let cssRenderedOnce = false;
+
     const animate = () => {
       if (document.hidden) {
+        lastFrameTime = performance.now();
+        rafId = requestAnimationFrame(animate);
+        return;
+      }
+      if (isLoadingRef.current && firstFrameAfterLoad) {
         lastFrameTime = performance.now();
         rafId = requestAnimationFrame(animate);
         return;
@@ -1990,7 +1999,12 @@ export function WorkspaceScene() {
       points.rotation.y = elapsed * 0.025;
 
       webglRenderer.render(scene, camera);
-      cssRenderer.render(scene, camera);
+      camera.updateMatrixWorld();
+      if (!cssRenderedOnce || !lastCssMatrix.equals(camera.matrixWorld)) {
+        cssRenderer.render(scene, camera);
+        lastCssMatrix.copy(camera.matrixWorld);
+        cssRenderedOnce = true;
+      }
 
       if (assetsReady && !firstFrameAfterLoad) {
         firstFrameAfterLoad = true;

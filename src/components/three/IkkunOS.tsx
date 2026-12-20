@@ -456,7 +456,7 @@ export function IkkunOS({
 
       {/* Room View Prompt */}
       {!isFocused && booted && (
-        <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/25 backdrop-blur-[1px] hover:bg-black/10 transition-colors cursor-pointer">
+        <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/25 hover:bg-black/10 transition-colors cursor-pointer">
           <div
             style={{ borderColor: rigConfig.accentColor }}
             className="rounded-full bg-[#0e1020]/90 border-2 px-7 py-3.5 font-mono text-lg font-semibold tracking-widest uppercase text-white shadow-[0_0_40px_rgba(120,86,201,0.65)]"
@@ -499,7 +499,7 @@ export function IkkunOS({
                   }
                   className={`w-24 flex flex-col items-center gap-1.5 px-2 py-2.5 rounded-xl transition-all cursor-pointer border ${
                     selected
-                      ? "shadow-lg backdrop-blur-sm"
+                      ? "shadow-lg"
                       : "hover:bg-white/10 hover:border-white/20 border-transparent"
                   }`}
                 >
@@ -523,7 +523,7 @@ export function IkkunOS({
         {activeApp && (
           <div
             onClick={(e) => e.stopPropagation()}
-            className={`flex-1 bg-[#0d0f1d]/95 backdrop-blur-xl border border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.85)] flex flex-col overflow-hidden ${
+            className={`flex-1 bg-[#0d0f1d]/95 border border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.85)] flex flex-col overflow-hidden ${
               isMaximized ? "h-full w-full rounded-none border-0" : "rounded-xl"
             }`}
           >
@@ -1162,7 +1162,7 @@ export function IkkunOS({
       {startMenuOpen && (
         <div
           onClick={(e) => e.stopPropagation()}
-          className="absolute bottom-14 left-4 z-30 w-[380px] rounded-2xl bg-[#0e1222]/95 backdrop-blur-2xl border border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.85)] overflow-hidden"
+          className="absolute bottom-14 left-4 z-30 w-[380px] rounded-2xl bg-[#0e1222]/98 border border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.85)] overflow-hidden"
         >
           <div className="p-4 border-b border-white/10">
             <div className="font-mono text-[11px] uppercase tracking-wider text-[#94a3b8] mb-3">
@@ -1227,7 +1227,7 @@ export function IkkunOS({
       )}
 
       {/* Windows 11-style Taskbar */}
-      <div className="relative z-20 h-12 px-4 bg-[#0a0d19]/92 backdrop-blur-xl border-t border-white/15 flex items-center justify-between">
+      <div className="relative z-20 h-12 px-4 bg-[#0a0d19]/95 border-t border-white/15 flex items-center justify-between">
         <div className="flex items-center gap-2">
           {/* Windows Start Button */}
           <button
