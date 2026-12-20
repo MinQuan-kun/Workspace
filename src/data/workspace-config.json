@@ -4,13 +4,24 @@
   "mainWallpaper": "/images/screen/main_screen.jpg",
   "laptopWallpaper": "/images/screen/laptop_screen.jpg",
   "hiddenApps": [
-    "game-dash",
-    "game-platformer",
     "game-usagimon",
-    "game-mikupix"
+    "game-mikupix",
+    "game-dash"
   ],
   "appIcons": {
-    "about": "/images/icons/about.jpg"
+    "about": "/images/icons/about.jpg",
+    "game-platformer": "/images/icons/platformer.png"
   },
-  "customApps": []
+  "customApps": [
+    {
+      "id": "app-1797774499412",
+      "label": "Goblin Revenge",
+      "windowTitle": "Goblin Revenge — Unity",
+      "engine": "Unity",
+      "icon": "/images/icons/goblins_revenge_icon_1797774393242.jpg",
+      "playUrl": "https://lkkun.itch.io/goblins-revenge",
+      "repoUrl": "https://github.com/omokiet/Goblin-revenge",
+      "gradient": "from-[#7856c9] to-[#7dd3fc]"
+    }
+  ]
 }
