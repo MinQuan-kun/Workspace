@@ -1018,6 +1018,11 @@ export function WorkspaceScene() {
           } else {
             clearGifFrames();
             customScreenTex?.dispose();
+      standeeTex?.dispose();
+      standeeCanvasTex?.dispose();
+      standeeMat.dispose();
+      standeeGifFrames.forEach((f) => f.bitmap.close());
+      standeeGifFrames = [];
             customScreenTex = textureLoader.load(cfg.laptopCustomImage);
             customScreenTex.colorSpace = THREE.SRGBColorSpace;
             customScreenTex.flipY = false;
@@ -1540,8 +1545,102 @@ export function WorkspaceScene() {
     pcGroup.rotation.y = 0.16;
     scene.add(pcGroup);
 
-    const mikuTex = textureLoader.load("/images/character/avatar-pixel.jpg");
-    mikuTex.colorSpace = THREE.SRGBColorSpace;
+    // Standee image / animated GIF (hỗ trợ .jpg, .png, hoặc .gif)
+    const STANDEE_IMAGE_URL = "/images/character/mascot.gif";
+    const isStandeeGif =
+      STANDEE_IMAGE_URL.toLowerCase().endsWith(".gif") ||
+      STANDEE_IMAGE_URL.startsWith("data:image/gif");
+
+    const standeeMat = new THREE.MeshBasicMaterial({
+      transparent: true,
+      alphaTest: 0.08,
+    });
+
+    let standeeTex: THREE.Texture | null = null;
+    let standeeCanvasTex: THREE.CanvasTexture | null = null;
+    let standeeCtx: CanvasRenderingContext2D | null = null;
+    let standeeGifFrames: GifFrameItem[] = [];
+    let standeeGifIdx = 0;
+    let standeeGifElapsed = 0;
+
+    if (isStandeeGif) {
+      const sCanvas = document.createElement("canvas");
+      sCanvas.width = 512;
+      sCanvas.height = 640;
+      standeeCtx = sCanvas.getContext("2d");
+      standeeCanvasTex = new THREE.CanvasTexture(sCanvas);
+      standeeCanvasTex.colorSpace = THREE.SRGBColorSpace;
+      standeeMat.map = standeeCanvasTex;
+      standeeMat.needsUpdate = true;
+
+      void (async () => {
+        try {
+          const ImageDecoderCtor = (
+            window as unknown as {
+              ImageDecoder?: new (init: {
+                data: BufferSource;
+                type: string;
+              }) => {
+                tracks: {
+                  ready: Promise<void>;
+                  selectedTrack?: { frameCount: number };
+                };
+                decode: (opts: { frameIndex: number }) => Promise<{
+                  image: {
+                    duration?: number;
+                    close: () => void;
+                  } & CanvasImageSource;
+                }>;
+                close: () => void;
+              };
+            }
+          ).ImageDecoder;
+          if (!ImageDecoderCtor) {
+            standeeTex = textureLoader.load(STANDEE_IMAGE_URL);
+            standeeTex.colorSpace = THREE.SRGBColorSpace;
+            standeeMat.map = standeeTex;
+            standeeMat.needsUpdate = true;
+            return;
+          }
+          const resp = await fetch(STANDEE_IMAGE_URL);
+          const buf = await resp.arrayBuffer();
+          const decoder = new ImageDecoderCtor({ data: buf, type: "image/gif" });
+          await decoder.tracks.ready;
+          const count = Math.min(
+            decoder.tracks.selectedTrack?.frameCount ?? 1,
+            180
+          );
+          const decoded: GifFrameItem[] = [];
+          for (let i = 0; i < count; i++) {
+            const res = await decoder.decode({ frameIndex: i });
+            const bmp = await createImageBitmap(res.image);
+            const durMs = Math.max(
+              20,
+              Math.round((res.image.duration ?? 80000) / 1000)
+            );
+            res.image.close();
+            decoded.push({ bitmap: bmp, durationMs: durMs });
+          }
+          decoder.close();
+          if (decoded.length > 0 && standeeCtx && standeeCanvasTex) {
+            standeeGifFrames = decoded;
+            standeeCtx.clearRect(0, 0, 512, 640);
+            standeeCtx.drawImage(decoded[0].bitmap, 0, 0, 512, 640);
+            standeeCanvasTex.needsUpdate = true;
+          }
+        } catch {
+          standeeTex = textureLoader.load(STANDEE_IMAGE_URL);
+          standeeTex.colorSpace = THREE.SRGBColorSpace;
+          standeeMat.map = standeeTex;
+          standeeMat.needsUpdate = true;
+        }
+      })();
+    } else {
+      standeeTex = textureLoader.load(STANDEE_IMAGE_URL);
+      standeeTex.colorSpace = THREE.SRGBColorSpace;
+      standeeMat.map = standeeTex;
+      standeeMat.needsUpdate = true;
+    }
 
     const mikuGroup = new THREE.Group();
     mikuGroup.position.set(-1.02, 0.81, -0.74);
@@ -1550,7 +1649,7 @@ export function WorkspaceScene() {
 
     const mikuAcrylic = new THREE.Mesh(
       new THREE.BoxGeometry(0.22, 0.29, 0.014),
-      new THREE.MeshBasicMaterial({ map: mikuTex })
+      standeeMat
     );
     mikuAcrylic.position.y = 0.145;
     mikuGroup.add(mikuAcrylic);
@@ -1899,6 +1998,24 @@ export function WorkspaceScene() {
         laptopCanvasTex.needsUpdate = true;
       }
 
+      if (standeeGifFrames.length > 0 && standeeCtx && standeeCanvasTex) {
+        standeeGifElapsed += dtMs;
+        const cur = standeeGifFrames[standeeGifIdx];
+        if (standeeGifElapsed >= cur.durationMs) {
+          standeeGifElapsed = 0;
+          standeeGifIdx = (standeeGifIdx + 1) % standeeGifFrames.length;
+        }
+        standeeCtx.clearRect(0, 0, 512, 640);
+        standeeCtx.drawImage(
+          standeeGifFrames[standeeGifIdx].bitmap,
+          0,
+          0,
+          512,
+          640
+        );
+        standeeCanvasTex.needsUpdate = true;
+      }
+
       const targetIntensity = cfg.lampOn ? 6.5 : 0.4;
       backWallGlow.intensity +=
         (targetIntensity - backWallGlow.intensity) * 0.1;
@@ -2016,6 +2133,11 @@ export function WorkspaceScene() {
       wallPosterBgTex.dispose();
       wallPosterCharTex.dispose();
       customScreenTex?.dispose();
+      standeeTex?.dispose();
+      standeeCanvasTex?.dispose();
+      standeeMat.dispose();
+      standeeGifFrames.forEach((f) => f.bitmap.close());
+      standeeGifFrames = [];
       webglRenderer.dispose();
       webglElRef.current = null;
       cssElRef.current = null;
@@ -2108,11 +2230,10 @@ export function WorkspaceScene() {
             onClick={() =>
               updateRig({ christmasEvent: !rigConfig.christmasEvent })
             }
-            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 font-mono text-xs uppercase tracking-wider transition-all cursor-pointer ${
-              rigConfig.christmasEvent
+            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 font-mono text-xs uppercase tracking-wider transition-all cursor-pointer ${rigConfig.christmasEvent
                 ? "bg-emerald-600/85 text-white border border-amber-300/60 shadow-[0_0_16px_rgba(16,185,129,0.45)]"
                 : "glass-panel text-muted hover:text-white"
-            }`}
+              }`}
           >
             <Snowflake className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Event: Noel</span>
@@ -2121,11 +2242,10 @@ export function WorkspaceScene() {
           <button
             type="button"
             onClick={() => updateRig({ lampOn: !rigConfig.lampOn })}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 font-mono text-xs uppercase tracking-wider transition-all cursor-pointer ${
-              rigConfig.lampOn
+            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 font-mono text-xs uppercase tracking-wider transition-all cursor-pointer ${rigConfig.lampOn
                 ? "bg-resonance/80 text-white border border-lavender/50"
                 : "glass-panel text-muted"
-            }`}
+              }`}
           >
             <Lamp className="h-3.5 w-3.5" />
             <span className="hidden md:inline">
@@ -2137,11 +2257,10 @@ export function WorkspaceScene() {
             <button
               type="button"
               onClick={() => setCustomizerOpen((p) => !p)}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 font-mono text-xs uppercase tracking-wider transition-all cursor-pointer ${
-                customizerOpen
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 font-mono text-xs uppercase tracking-wider transition-all cursor-pointer ${customizerOpen
                   ? "bg-spectral/25 text-spectral border border-spectral/50"
                   : "glass-panel text-light hover:border-lavender/45"
-              }`}
+                }`}
             >
               <Sliders className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">
@@ -2184,11 +2303,10 @@ export function WorkspaceScene() {
                   key={id}
                   type="button"
                   onClick={() => updateRig({ deskAccessory: id })}
-                  className={`py-1.5 rounded-lg font-mono text-xs cursor-pointer ${
-                    rigConfig.deskAccessory === id
+                  className={`py-1.5 rounded-lg font-mono text-xs cursor-pointer ${rigConfig.deskAccessory === id
                       ? "bg-resonance text-white"
                       : "bg-void/60 text-muted hover:text-white"
-                  }`}
+                    }`}
                 >
                   {label}
                 </button>
@@ -2213,11 +2331,10 @@ export function WorkspaceScene() {
                   key={id}
                   type="button"
                   onClick={() => updateRig({ monitorScreen: id })}
-                  className={`py-1.5 px-2 rounded-lg font-mono text-[11px] cursor-pointer ${
-                    rigConfig.monitorScreen === id
+                  className={`py-1.5 px-2 rounded-lg font-mono text-[11px] cursor-pointer ${rigConfig.monitorScreen === id
                       ? "bg-resonance text-white"
                       : "bg-void/60 text-muted hover:text-white"
-                  }`}
+                    }`}
                 >
                   {label}
                 </button>
@@ -2269,11 +2386,10 @@ export function WorkspaceScene() {
                   key={id}
                   type="button"
                   onClick={() => updateRig({ laptopScreen: id })}
-                  className={`py-1.5 px-2 rounded-lg font-mono text-[11px] cursor-pointer ${
-                    rigConfig.laptopScreen === id
+                  className={`py-1.5 px-2 rounded-lg font-mono text-[11px] cursor-pointer ${rigConfig.laptopScreen === id
                       ? "bg-resonance text-white"
                       : "bg-void/60 text-muted hover:text-white"
-                  }`}
+                    }`}
                 >
                   {label}
                 </button>
@@ -2317,11 +2433,10 @@ export function WorkspaceScene() {
               onClick={() =>
                 updateRig({ christmasEvent: !rigConfig.christmasEvent })
               }
-              className={`w-full py-2 px-3 rounded-lg font-mono text-xs flex items-center justify-between cursor-pointer transition-colors ${
-                rigConfig.christmasEvent
+              className={`w-full py-2 px-3 rounded-lg font-mono text-xs flex items-center justify-between cursor-pointer transition-colors ${rigConfig.christmasEvent
                   ? "bg-emerald-600/85 text-white border border-amber-300/50"
                   : "bg-void/60 text-muted hover:text-white"
-              }`}
+                }`}
             >
               <span>{locale === "vi" ? "Giáng Sinh / Noel" : "Christmas / Noel"}</span>
               <span>{rigConfig.christmasEvent ? "ON" : "OFF"}</span>
@@ -2340,11 +2455,10 @@ export function WorkspaceScene() {
                   onClick={() => updateRig({ accentColor: c.hex })}
                   title={c.name}
                   style={{ backgroundColor: c.hex }}
-                  className={`h-7 w-7 rounded-full cursor-pointer border-2 transition-transform ${
-                    rigConfig.accentColor === c.hex
+                  className={`h-7 w-7 rounded-full cursor-pointer border-2 transition-transform ${rigConfig.accentColor === c.hex
                       ? "border-white scale-110"
                       : "border-transparent opacity-75"
-                  }`}
+                    }`}
                 />
               ))}
             </div>
