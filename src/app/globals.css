@@ -1,26 +1,161 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --color-void: #080910;
+  --color-abyss: #111426;
+  --color-surface-hover: #1a1b30;
+  --color-shadow: #27203e;
+  --color-resonance: #7856c9;
+  --color-lavender: #a78bfa;
+  --color-light: #d8c9ff;
+  --color-spectral: #7dd3fc;
+  --color-text: #f5f3ff;
+  --color-muted: #94a3b8;
+
+  --radius-card: 16px;
+  --radius-panel: 24px;
+  --container-width: 1200px;
+}
+
+/* Light Mode (Day Theme) */
+html[data-theme="light"] {
+  --color-void: #f5f3ff;
+  --color-abyss: #ebe7fb;
+  --color-surface-hover: #e2dcf8;
+  --color-shadow: #dcd3f7;
+  --color-resonance: #6d48c7;
+  --color-lavender: #6d48c7;
+  --color-light: #432889;
+  --color-spectral: #0284c7;
+  --color-text: #131124;
+  --color-muted: #4b5563;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-void: var(--color-void);
+  --color-abyss: var(--color-abyss);
+  --color-surface-hover: var(--color-surface-hover);
+  --color-shadow: var(--color-shadow);
+  --color-resonance: var(--color-resonance);
+  --color-lavender: var(--color-lavender);
+  --color-light: var(--color-light);
+  --color-spectral: var(--color-spectral);
+  --color-text: var(--color-text);
+  --color-muted: var(--color-muted);
+
+  --font-display: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-behavior: smooth;
+  background-color: var(--color-void);
+  color: var(--color-text);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--color-void);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+::selection {
+  background-color: rgba(120, 86, 201, 0.4);
+  color: #f5f3ff;
+}
+
+/* Subtle HUD Grid Pattern */
+.hud-grid {
+  background-image:
+    linear-gradient(to right, rgba(167, 139, 250, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(167, 139, 250, 0.04) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* Glass Panel Utility */
+.glass-panel {
+  background: rgba(17, 20, 38, 0.72);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(167, 139, 250, 0.14);
+}
+
+.glass-panel-elevated {
+  background: rgba(39, 32, 62, 0.45);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(167, 139, 250, 0.22);
+}
+
+html[data-theme="light"] .glass-panel {
+  background: rgba(255, 255, 255, 0.76);
+  border: 1px solid rgba(109, 72, 199, 0.18);
+  box-shadow: 0 8px 24px rgba(109, 72, 199, 0.06);
+}
+
+html[data-theme="light"] .glass-panel-elevated {
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(109, 72, 199, 0.26);
+  box-shadow: 0 12px 32px rgba(109, 72, 199, 0.1);
+}
+
+/* 8-Bit Game Mode */
+html[data-style="8bit"] {
+  --font-display: var(--font-pixel), monospace;
+  --font-mono: var(--font-pixel), monospace;
+}
+
+html[data-style="8bit"] .glass-panel,
+html[data-style="8bit"] .glass-panel-elevated,
+html[data-style="8bit"] .rounded-2xl,
+html[data-style="8bit"] .rounded-3xl,
+html[data-style="8bit"] .rounded-xl,
+html[data-style="8bit"] .rounded-full {
+  border-radius: 4px !important;
+  border-width: 2px !important;
+  box-shadow: 4px 4px 0 rgba(120, 86, 201, 0.45) !important;
+}
+
+html[data-style="8bit"] h1,
+html[data-style="8bit"] h2,
+html[data-style="8bit"] h3 {
+  letter-spacing: 0.02em;
+  line-height: 1.35;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--color-void);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-shadow);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-resonance);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
