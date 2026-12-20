@@ -40,11 +40,10 @@ export function Loading3DScreen({
 
   return (
     <div
-      className={`fixed inset-0 z-50 bg-[#05060b] text-[#e2e8f0] font-mono flex flex-col justify-between p-5 sm:p-10 transition-opacity duration-500 select-none ${
-        visible
-          ? "opacity-100 pointer-events-auto"
-          : "opacity-0 pointer-events-none"
-      }`}
+      className={`fixed inset-0 z-50 bg-[#05060b] text-[#e2e8f0] font-mono flex flex-col justify-between p-5 sm:p-10 transition-opacity duration-500 select-none ${visible
+        ? "opacity-100 pointer-events-auto"
+        : "opacity-0 pointer-events-none"
+        }`}
     >
       {/* Full-Screen CLI Command Execution Output (cleared once readyToStart) */}
       {!readyToStart ? (
@@ -92,8 +91,8 @@ export function Loading3DScreen({
               <div className="text-[#e2e8f0] flex items-center justify-center gap-1.5">
                 <span>
                   {locale === "vi"
-                    ? "Khởi tạo hoàn tất — Nhấn nút bên dưới để vào phòng 3D"
-                    : "All systems ready — Click below to enter 3D workspace"}
+                    ? "Khởi tạo hoàn tất"
+                    : "All systems ready"}
                 </span>
                 <span className="inline-block w-2 h-4 bg-[#a78bfa] animate-pulse" />
               </div>
