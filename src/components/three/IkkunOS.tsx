@@ -453,20 +453,6 @@ export function IkkunOS({
         </div>
       )}
 
-      {/* Room View Prompt */}
-      {!isFocused && booted && (
-        <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/25 hover:bg-black/10 transition-colors cursor-pointer">
-          <div
-            style={{ borderColor: rigConfig.accentColor }}
-            className="rounded-full bg-[#0e1020]/90 border-2 px-7 py-3.5 font-mono text-lg font-semibold tracking-widest uppercase text-white shadow-[0_0_40px_rgba(120,86,201,0.65)]"
-          >
-            {locale === "vi"
-              ? "NHẤN ĐỂ TRUY CẬP MÁY TÍNH IKKUN.OS"
-              : "CLICK TO ENTER IKKUN.OS"}
-          </div>
-        </div>
-      )}
-
       {/* Desktop Workspace */}
       <div
         onClick={() => setStartMenuOpen(false)}
