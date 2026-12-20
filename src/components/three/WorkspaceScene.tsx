@@ -13,7 +13,7 @@ import {
   CSS3DRenderer,
 } from "three/examples/jsm/renderers/CSS3DRenderer.js";
 import { useLocale } from "next-intl";
-import { Sliders, Volume2, VolumeX } from "lucide-react";
+import { ArrowLeft, Sliders, Volume2, VolumeX } from "lucide-react";
 import { DevStudioDrawer } from "@/components/three/DevStudioDrawer";
 import { IkkunOS } from "@/components/three/IkkunOS";
 import { Loading3DScreen } from "@/components/three/Loading3DScreen";
@@ -192,9 +192,10 @@ export function WorkspaceScene() {
     scene.fog = new THREE.FogExp2("#0b0c14", 0.045);
 
     const isMobile = width < 768;
+    const aspect = width / Math.max(1, height);
     const camera = new THREE.PerspectiveCamera(
       isMobile ? 52 : 40,
-      width / height,
+      aspect,
       0.1,
       50
     );
@@ -202,24 +203,37 @@ export function WorkspaceScene() {
       ? new THREE.Vector3(0.1, 1.85, 4.75)
       : new THREE.Vector3(0.18, 1.72, 3.35);
     const roomTarget = new THREE.Vector3(0.12, 1.18, -0.52);
+    const mobileMonitorZ = Math.min(
+      2.75,
+      Math.max(
+        1.65,
+        (0.95 / (Math.tan(THREE.MathUtils.degToRad(26)) * Math.max(0.45, aspect))) *
+          0.72 -
+          0.82
+      )
+    );
     const monitorCamPos = isMobile
-      ? new THREE.Vector3(0, 1.52, 1.65)
+      ? new THREE.Vector3(0, 1.52, mobileMonitorZ)
       : new THREE.Vector3(0, 1.52, 0.85);
     const monitorTarget = new THREE.Vector3(0, 1.52, -0.78);
 
     camera.position.copy(roomCamPos);
 
     const webglRenderer = new THREE.WebGLRenderer({
-      antialias: true,
+      antialias: !isMobile,
       alpha: true,
       powerPreference: "high-performance",
     });
     webglRenderer.setClearColor(0x000000, 0);
     webglRenderer.setSize(width, height);
-    webglRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    webglRenderer.setPixelRatio(
+      Math.min(window.devicePixelRatio, isMobile ? 1.25 : 1.5)
+    );
     webglRenderer.shadowMap.enabled = true;
-    webglRenderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    webglRenderer.localClippingEnabled = true;
+    webglRenderer.shadowMap.type = isMobile
+      ? THREE.PCFShadowMap
+      : THREE.PCFSoftShadowMap;
+    webglRenderer.localClippingEnabled = false;
     webglRenderer.toneMapping = THREE.ACESFilmicToneMapping;
     webglRenderer.toneMappingExposure = 1.12;
     webglRenderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -272,7 +286,7 @@ export function WorkspaceScene() {
     const keyLight = new THREE.DirectionalLight("#fff8f0", 1.45);
     keyLight.position.set(2.2, 5.0, 4.2);
     keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.mapSize.set(isMobile ? 512 : 1024, isMobile ? 512 : 1024);
     keyLight.shadow.bias = -0.0004;
     scene.add(keyLight);
 
@@ -603,7 +617,8 @@ export function WorkspaceScene() {
         e.clientX - pointerDownPos.x,
         e.clientY - pointerDownPos.y
       );
-      if (dist > 6) return;
+      const maxTapDist = e.pointerType === "touch" ? 14 : 6;
+      if (dist > maxTapDist) return;
       const rect = webglRenderer.domElement.getBoundingClientRect();
       const ndc = new THREE.Vector2(
         ((e.clientX - rect.left) / rect.width) * 2 - 1,
@@ -625,7 +640,12 @@ export function WorkspaceScene() {
         setCameraMode("laptop");
       }
     };
+    let lastPointerRayTs = 0;
     const onCanvasPointerMove = (e: PointerEvent) => {
+      if (e.pointerType === "touch") return;
+      const nowTs = performance.now();
+      if (nowTs - lastPointerRayTs < 50) return;
+      lastPointerRayTs = nowTs;
       if (
         isLoadingRef.current ||
         cameraModeRef.current !== "room" ||
@@ -1778,7 +1798,7 @@ export function WorkspaceScene() {
       mikuGroup.visible = true;
       christmasGroup.visible = cfg.christmasEvent;
 
-      if (cfg.christmasEvent) {
+      if (cfg.christmasEvent && cameraModeRef.current === "room") {
         fairyBulbs.forEach((b) => {
           const scale = 0.82 + Math.sin(elapsed * 4 + b.phase) * 0.25;
           b.mesh.scale.setScalar(scale);
@@ -1910,7 +1930,9 @@ export function WorkspaceScene() {
         camera.position.z = THREE.MathUtils.clamp(camera.position.z, 0.55, 4.6);
       }
 
-      points.rotation.y = elapsed * 0.025;
+      if (cameraModeRef.current === "room") {
+        points.rotation.y = elapsed * 0.025;
+      }
 
       webglRenderer.render(scene, camera);
       camera.updateMatrixWorld();
@@ -2034,6 +2056,20 @@ export function WorkspaceScene() {
           }`}
       >
         <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-2">
+          {cameraMode !== "room" && (
+            <button
+              type="button"
+              onClick={() => {
+                lastHoverExitRef.current = Date.now();
+                hasEnteredMonitorRef.current = false;
+                setCameraMode("room");
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full glass-panel hover:border-lavender/45 px-3.5 py-2 font-mono text-xs text-light cursor-pointer"
+            >
+              <ArrowLeft className="h-3.5 w-3.5 text-spectral" />
+              <span>{locale === "vi" ? "Thoát màn hình" : "Exit Screen"}</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => updateRig({ soundEnabled: !rigConfig.soundEnabled })}
