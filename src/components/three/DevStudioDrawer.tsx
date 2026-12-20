@@ -31,6 +31,7 @@ export function DevStudioDrawer({
   onClose,
 }: DevStudioDrawerProps) {
   const [saving, setSaving] = useState(false);
+  const [autoPush, setAutoPush] = useState(true);
   const [saveMsg, setSaveMsg] = useState("");
   const [newLabel, setNewLabel] = useState("");
   const [newEngine, setNewEngine] = useState("");
@@ -85,14 +86,35 @@ export function DevStudioDrawer({
       const res = await fetch("/api/dev-config", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ config: payload }),
+        body: JSON.stringify({ config: payload, autoPush }),
       });
-      if (res.ok) {
-        setSaveMsg(
-          locale === "vi"
-            ? "Đã lưu vào workspace-config.json! Git push để đồng bộ Production."
-            : "Saved to workspace-config.json! Git push to sync Production."
-        );
+      const data = await res.json();
+      if (res.ok && data.ok) {
+        if (data.pushed) {
+          setSaveMsg(
+            locale === "vi"
+              ? "Đã lưu & tự động push lên GitHub! Vercel sẽ tự build lại sau ~1 phút."
+              : "Saved & pushed to GitHub! Vercel will auto-deploy in ~1 min."
+          );
+        } else if (data.pushError) {
+          setSaveMsg(
+            locale === "vi"
+              ? `Đã lưu local, nhưng push lỗi: ${data.pushError}`
+              : `Saved locally, push failed: ${data.pushError}`
+          );
+        } else if (data.noChanges) {
+          setSaveMsg(
+            locale === "vi"
+              ? "Không có thay đổi mới nào để push."
+              : "No new changes to push."
+          );
+        } else {
+          setSaveMsg(
+            locale === "vi"
+              ? "Đã lưu vào workspace-config.json (chưa push)."
+              : "Saved to workspace-config.json (not pushed)."
+          );
+        }
       } else {
         setSaveMsg("Error saving config.");
       }
@@ -397,7 +419,21 @@ export function DevStudioDrawer({
         </button>
       </form>
 
-      {/* Save to workspace-config.json */}
+      {/* Auto Push Toggle + Save to workspace-config.json */}
+      <label className="flex items-center gap-2 text-xs text-light cursor-pointer select-none">
+        <input
+          type="checkbox"
+          checked={autoPush}
+          onChange={(e) => setAutoPush(e.target.checked)}
+          className="accent-[#7856c9] h-4 w-4 rounded cursor-pointer"
+        />
+        <span>
+          {locale === "vi"
+            ? "Tự động git push lên GitHub → Vercel"
+            : "Auto git push to GitHub → Vercel"}
+        </span>
+      </label>
+
       <button
         type="button"
         disabled={saving}
@@ -407,10 +443,18 @@ export function DevStudioDrawer({
         <Save className="h-4 w-4" />
         <span>
           {saving
-            ? "Saving..."
-            : locale === "vi"
-              ? "Lưu vào Project (Sync Production)"
-              : "Save to Project (Sync Production)"}
+            ? autoPush
+              ? locale === "vi"
+                ? "Đang lưu & đẩy lên..."
+                : "Saving & Pushing..."
+              : "Saving..."
+            : autoPush
+              ? locale === "vi"
+                ? "Lưu & Đẩy lên Production"
+                : "Save & Push to Production"
+              : locale === "vi"
+                ? "Lưu vào Project"
+                : "Save to Project"}
         </span>
       </button>
 

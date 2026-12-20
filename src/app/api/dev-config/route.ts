@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
+import { execFile } from "child_process";
+import { promisify } from "util";
 import fs from "fs/promises";
 import path from "path";
+
+const execFileAsync = promisify(execFile);
 
 const CONFIG_PATH = path.join(
   process.cwd(),
@@ -11,7 +15,10 @@ const CONFIG_PATH = path.join(
 
 export async function GET() {
   if (process.env.NODE_ENV !== "development") {
-    return NextResponse.json({ error: "Not available in production" }, { status: 403 });
+    return NextResponse.json(
+      { error: "Not available in production" },
+      { status: 403 }
+    );
   }
   try {
     const raw = await fs.readFile(CONFIG_PATH, "utf8");
@@ -26,7 +33,10 @@ export async function GET() {
 
 export async function POST(req: Request) {
   if (process.env.NODE_ENV !== "development") {
-    return NextResponse.json({ error: "Not available in production" }, { status: 403 });
+    return NextResponse.json(
+      { error: "Not available in production" },
+      { status: 403 }
+    );
   }
 
   try {
@@ -41,9 +51,14 @@ export async function POST(req: Request) {
       };
       const safeFolder = folder === "icons" ? "icons" : "screen";
       const safeName = filename.replace(/[^a-zA-Z0-9._-]/g, "_");
-      const match = dataUrl.match(/^data:image\/([a-zA-Z0-9+.-]+);base64,(.+)$/);
+      const match = dataUrl.match(
+        /^data:image\/([a-zA-Z0-9+.-]+);base64,(.+)$/
+      );
       if (!match) {
-        return NextResponse.json({ error: "Invalid image data" }, { status: 400 });
+        return NextResponse.json(
+          { error: "Invalid image data" },
+          { status: 400 }
+        );
       }
       const dir = path.join(process.cwd(), "public", "images", safeFolder);
       await fs.mkdir(dir, { recursive: true });
@@ -55,14 +70,54 @@ export async function POST(req: Request) {
       });
     }
 
-    // Save workspace-config.json
+    // Save workspace-config.json (and optionally git add/commit/push)
     if (body.config) {
       await fs.writeFile(
         CONFIG_PATH,
         JSON.stringify(body.config, null, 2) + "\n",
         "utf8"
       );
-      return NextResponse.json({ ok: true });
+
+      if (!body.autoPush) {
+        return NextResponse.json({ ok: true, pushed: false });
+      }
+
+      const cwd = process.cwd();
+      try {
+        await execFileAsync(
+          "git",
+          ["add", "src/data/workspace-config.json", "public/images"],
+          { cwd }
+        );
+        const { stdout: statusOut } = await execFileAsync(
+          "git",
+          ["status", "--porcelain", "src/data/workspace-config.json", "public/images"],
+          { cwd }
+        );
+
+        if (!statusOut.trim()) {
+          return NextResponse.json({
+            ok: true,
+            pushed: false,
+            noChanges: true,
+          });
+        }
+
+        await execFileAsync(
+          "git",
+          ["commit", "-m", "chore: update workspace config from Dev Studio"],
+          { cwd }
+        );
+        await execFileAsync("git", ["push", "origin", "main"], { cwd });
+        return NextResponse.json({ ok: true, pushed: true });
+      } catch (gitErr) {
+        return NextResponse.json({
+          ok: true,
+          pushed: false,
+          pushError:
+            gitErr instanceof Error ? gitErr.message : String(gitErr),
+        });
+      }
     }
 
     return NextResponse.json({ error: "Missing payload" }, { status: 400 });

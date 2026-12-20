@@ -902,46 +902,94 @@ export function IkkunOS({
                 )}
 
               {/* 2. CUSTOM PROJECT APPS (ADDED VIA DEV STUDIO) */}
-              {activeProjectCustomApp && (
-                <div className="flex-1 flex flex-col gap-2.5 min-h-0 h-full">
-                  <div className="flex items-center justify-between shrink-0">
-                    <div>
-                      <h3 className="font-bold text-base text-white">
-                        {activeProjectCustomApp.label}
-                      </h3>
-                      <span className="font-mono text-xs text-[#7dd3fc]">
-                        {activeProjectCustomApp.engine}
-                      </span>
+              {activeProjectCustomApp && (() => {
+                const playUrl = activeProjectCustomApp.playUrl;
+                const isBlockedItchPage =
+                  Boolean(playUrl) &&
+                  /^https?:\/\/[^/]+\.itch\.io\//i.test(playUrl!) &&
+                  !playUrl!.includes("/embed");
+                return (
+                  <div className="flex-1 flex flex-col gap-2.5 min-h-0 h-full">
+                    <div className="flex items-center justify-between shrink-0">
+                      <div>
+                        <h3 className="font-bold text-base text-white">
+                          {activeProjectCustomApp.label}
+                        </h3>
+                        <span className="font-mono text-xs text-[#7dd3fc]">
+                          {activeProjectCustomApp.engine}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {playUrl && (
+                          <a
+                            href={playUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#7856c9] px-3 py-1.5 font-mono text-xs text-white"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" />
+                            {locale === "vi" ? "Mở tab mới" : "New Tab"}
+                          </a>
+                        )}
+                        {activeProjectCustomApp.repoUrl && (
+                          <a
+                            href={activeProjectCustomApp.repoUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-3 py-1.5 font-mono text-xs text-[#d8c9ff]"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" />
+                            GitHub Repo
+                          </a>
+                        )}
+                      </div>
                     </div>
-                    {activeProjectCustomApp.repoUrl && (
-                      <a
-                        href={activeProjectCustomApp.repoUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-3 py-1.5 font-mono text-xs text-[#d8c9ff]"
-                      >
-                        <ExternalLink className="h-3.5 w-3.5" />
-                        GitHub Repo
-                      </a>
+                    {playUrl ? (
+                      isBlockedItchPage ? (
+                        <div className="flex-1 rounded-xl bg-[#15182d] border border-white/15 p-8 flex flex-col items-center justify-center text-center gap-4">
+                          <div className="text-base font-semibold text-white">
+                            {locale === "vi"
+                              ? "Trang itch.io chặn nhúng trực tiếp trong khung (iframe)"
+                              : "itch.io pages block direct iframe embedding"}
+                          </div>
+                          <p className="text-xs text-[#94a3b8] max-w-md leading-relaxed">
+                            {locale === "vi"
+                              ? "Để nhúng trực tiếp, hãy vào trang game trên itch.io → Edit game / Embed → copy link trong thẻ iframe (itch.io/embed/... hoặc html-classic.itch.zone/...), hoặc bấm nút bên dưới để chơi ngay:"
+                              : "To embed directly, copy the iframe src from itch.io (itch.io/embed/... or html-classic.itch.zone/...), or launch the game in a new tab:"}
+                          </p>
+                          <a
+                            href={playUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-2 rounded-full bg-[#7856c9] hover:bg-[#8b6be0] px-5 py-2.5 font-mono text-xs font-semibold text-white transition"
+                          >
+                            <ExternalLink className="h-4 w-4" />
+                            <span>
+                              {locale === "vi"
+                                ? "Chơi trên itch.io (Tab mới)"
+                                : "Play on itch.io (New Tab)"}
+                            </span>
+                          </a>
+                        </div>
+                      ) : (
+                        <iframe
+                          src={playUrl}
+                          title={activeProjectCustomApp.label}
+                          loading="lazy"
+                          allow="fullscreen; autoplay; gamepad"
+                          className="w-full flex-1 min-h-[460px] rounded-xl border border-[#a78bfa]/30 bg-black"
+                        />
+                      )
+                    ) : (
+                      <div className="rounded-xl bg-[#15182d] border border-white/15 p-8 text-center text-sm text-[#94a3b8]">
+                        {locale === "vi"
+                          ? "Ứng dụng này chưa có Play URL, hãy mở GitHub Repo ở góc trên."
+                          : "No Play URL provided. Open the GitHub Repo above."}
+                      </div>
                     )}
                   </div>
-                  {activeProjectCustomApp.playUrl ? (
-                    <iframe
-                      src={activeProjectCustomApp.playUrl}
-                      title={activeProjectCustomApp.label}
-                      loading="lazy"
-                      allow="fullscreen; autoplay; gamepad"
-                      className="w-full flex-1 min-h-[460px] rounded-xl border border-[#a78bfa]/30 bg-black"
-                    />
-                  ) : (
-                    <div className="rounded-xl bg-[#15182d] border border-white/15 p-8 text-center text-sm text-[#94a3b8]">
-                      {locale === "vi"
-                        ? "Ứng dụng này chưa có Play URL, hãy mở GitHub Repo ở góc trên."
-                        : "No Play URL provided. Open the GitHub Repo above."}
-                    </div>
-                  )}
-                </div>
-              )}
+                );
+              })()}
 
               {/* 3. ABOUT ME — EMBEDDED 2D PORTFOLIO WINDOW */}
               {activeApp === "about" && (
