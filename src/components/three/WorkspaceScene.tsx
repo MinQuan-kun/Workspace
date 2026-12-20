@@ -239,12 +239,13 @@ export function WorkspaceScene() {
     controls.target.copy(roomTarget);
     controls.enableDamping = true;
     controls.dampingFactor = 0.06;
-    controls.minDistance = 1.2;
-    controls.maxDistance = 6.2;
-    controls.maxPolarAngle = Math.PI / 2 - 0.04;
-    controls.minPolarAngle = 0.25;
-    controls.minAzimuthAngle = -Math.PI / 3.2;
-    controls.maxAzimuthAngle = Math.PI / 3.4;
+    controls.screenSpacePanning = false;
+    controls.minDistance = 1.4;
+    controls.maxDistance = 5.0;
+    controls.maxPolarAngle = Math.PI / 2 - 0.08;
+    controls.minPolarAngle = 0.35;
+    controls.minAzimuthAngle = -Math.PI / 4.2;
+    controls.maxAzimuthAngle = Math.PI / 4.2;
 
     // Balanced Room Lighting (no lamp glow / spotlight effects)
     const ambientLight = new THREE.AmbientLight("#c4b5fd", 0.55);
@@ -1822,17 +1823,29 @@ export function WorkspaceScene() {
             delta.addScaledVector(moveRight, speed);
           }
 
-          camera.position.add(delta);
-          controls.target.add(delta);
+          const prevCamX = camera.position.x;
+          const prevCamZ = camera.position.z;
+          const nextCamX = THREE.MathUtils.clamp(prevCamX + delta.x, -2.35, 2.35);
+          const nextCamZ = THREE.MathUtils.clamp(prevCamZ + delta.z, 0.55, 4.6);
+          const appliedDx = nextCamX - prevCamX;
+          const appliedDz = nextCamZ - prevCamZ;
+          camera.position.x = nextCamX;
+          camera.position.z = nextCamZ;
+          controls.target.x += appliedDx;
+          controls.target.z += appliedDz;
         }
+
+        // Clamp target before OrbitControls damping/update
+        controls.target.x = THREE.MathUtils.clamp(controls.target.x, -1.55, 1.55);
+        controls.target.y = THREE.MathUtils.clamp(controls.target.y, 0.75, 2.2);
+        controls.target.z = THREE.MathUtils.clamp(controls.target.z, -1.05, 0.45);
 
         controls.update();
 
-        // Hard wall collision bounds so camera never clips outside left/right/back walls
-        camera.position.x = THREE.MathUtils.clamp(camera.position.x, -2.55, 2.45);
-        camera.position.z = THREE.MathUtils.clamp(camera.position.z, 0.15, 4.9);
-        controls.target.x = THREE.MathUtils.clamp(controls.target.x, -2.1, 2.0);
-        controls.target.z = THREE.MathUtils.clamp(controls.target.z, -1.15, 1.2);
+        // Hard room collision bounds after update so camera can never clip out
+        camera.position.x = THREE.MathUtils.clamp(camera.position.x, -2.35, 2.35);
+        camera.position.y = THREE.MathUtils.clamp(camera.position.y, 0.95, 3.6);
+        camera.position.z = THREE.MathUtils.clamp(camera.position.z, 0.55, 4.6);
       }
 
       points.rotation.y = elapsed * 0.025;
