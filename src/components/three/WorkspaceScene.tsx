@@ -464,13 +464,9 @@ export function WorkspaceScene() {
     puck.castShadow = true;
     scene.add(puck);
 
-    const soundbar = new THREE.Mesh(
-      new THREE.BoxGeometry(0.6, 0.125, 0.14),
-      darkMetalMat
-    );
-    soundbar.position.set(-0.02, 0.862, -0.74);
-    soundbar.castShadow = true;
-    scene.add(soundbar);
+    const soundbarGroup = new THREE.Group();
+    soundbarGroup.position.set(-0.02, 0.802, -0.74);
+    scene.add(soundbarGroup);
 
     const pot = new THREE.Mesh(
       new THREE.CylinderGeometry(0.055, 0.045, 0.09, 16),
@@ -1053,6 +1049,64 @@ export function WorkspaceScene() {
     dracoLoader.setDecoderPath("/draco/");
     const gltfLoader = new GLTFLoader(loadingManager);
     gltfLoader.setDRACOLoader(dracoLoader);
+    // Load Q Acoustics M3 Soundbar GLB
+    gltfLoader.load(
+      "/models/soundbar.glb",
+      (gltf) => {
+        const sbModel = gltf.scene;
+        const computeSbBox = () => {
+          sbModel.updateMatrixWorld(true);
+          const box = new THREE.Box3();
+          sbModel.traverse((child) => {
+            const mesh = child as THREE.Mesh;
+            if (!mesh.isMesh) return;
+            const mName = mesh.name.toLowerCase();
+            const mats = Array.isArray(mesh.material)
+              ? mesh.material
+              : [mesh.material];
+            const isFloor =
+              mName === "plane" ||
+              mName === "plane_0" ||
+              mats.some((m) => m?.name?.toLowerCase() === "floor");
+            if (isFloor) {
+              mesh.visible = false;
+              return;
+            }
+            box.expandByObject(mesh);
+          });
+          return box;
+        };
+
+        const rawBox = computeSbBox();
+        const rawSize = rawBox.getSize(new THREE.Vector3());
+        if (rawSize.z > rawSize.x) {
+          sbModel.rotation.y = Math.PI / 2;
+        }
+        const alignedBox = computeSbBox();
+        const alignedWidth = alignedBox.getSize(new THREE.Vector3()).x || 1;
+        sbModel.scale.setScalar(0.68 / alignedWidth);
+
+        const finalBox = computeSbBox();
+        const center = finalBox.getCenter(new THREE.Vector3());
+        sbModel.position.x -= center.x;
+        sbModel.position.z -= center.z;
+        sbModel.position.y -= finalBox.min.y;
+
+        sbModel.traverse((child) => {
+          const mesh = child as THREE.Mesh;
+          if (mesh.isMesh && mesh.visible) {
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+          }
+        });
+        soundbarGroup.add(sbModel);
+      },
+      undefined,
+      (err) => {
+        console.error("Failed to load soundbar model:", err);
+      }
+    );
+
     // Load 3D Alarm Clock Model
     gltfLoader.load(
       "/models/alarm-clock.glb",
