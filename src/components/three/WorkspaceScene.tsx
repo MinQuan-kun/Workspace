@@ -1020,9 +1020,11 @@ export function WorkspaceScene() {
             clearGifFrames();
             customScreenTex?.dispose();
       standeeTex?.dispose();
-      standeeCanvasTex?.dispose();
+      standeeTextures.forEach((t) => t.dispose());
+      standeeFrameMeshes.forEach((m) =>
+        (m.material as THREE.Material).dispose()
+      );
       standeeMat.dispose();
-      standeeFrameCanvases = [];
             customScreenTex = textureLoader.load(cfg.laptopCustomImage);
             customScreenTex.colorSpace = THREE.SRGBColorSpace;
             customScreenTex.flipY = false;
@@ -1558,85 +1560,9 @@ export function WorkspaceScene() {
     });
 
     let standeeTex: THREE.Texture | null = null;
-    let standeeCanvasTex: THREE.CanvasTexture | null = null;
-    let standeeCtx: CanvasRenderingContext2D | null = null;
-    let standeeFrameCanvases: HTMLCanvasElement[] = [];
+    const standeeTextures: THREE.Texture[] = [];
+    const standeeFrameMeshes: THREE.Mesh[] = [];
     let standeeGifIdx = -1;
-
-    if (isStandeeGif) {
-      const sCanvas = document.createElement("canvas");
-      sCanvas.width = 512;
-      sCanvas.height = 512;
-      standeeCtx = sCanvas.getContext("2d");
-      standeeCanvasTex = new THREE.CanvasTexture(sCanvas);
-      standeeCanvasTex.colorSpace = THREE.SRGBColorSpace;
-      standeeMat.map = standeeCanvasTex;
-      standeeMat.needsUpdate = true;
-
-      void (async () => {
-        try {
-          const resp = await fetch(STANDEE_IMAGE_URL);
-          const buf = await resp.arrayBuffer();
-          const gif = parseGIF(buf);
-          const frames = decompressFrames(gif, true);
-          if (!frames || frames.length === 0) return;
-
-          const gw = gif.lsd.width || 512;
-          const gh = gif.lsd.height || 512;
-
-          const compCanvas = document.createElement("canvas");
-          compCanvas.width = gw;
-          compCanvas.height = gh;
-          const compCtx = compCanvas.getContext("2d");
-          const patchCanvas = document.createElement("canvas");
-          const patchCtx = patchCanvas.getContext("2d");
-          if (!compCtx || !patchCtx) return;
-
-          const builtFrames: HTMLCanvasElement[] = [];
-          for (let i = 0; i < frames.length; i++) {
-            const f = frames[i];
-            if (i > 0 && frames[i - 1].disposalType === 2) {
-              const prev = frames[i - 1].dims;
-              compCtx.clearRect(prev.left, prev.top, prev.width, prev.height);
-            }
-            patchCanvas.width = f.dims.width;
-            patchCanvas.height = f.dims.height;
-            const imgData = patchCtx.createImageData(
-              f.dims.width,
-              f.dims.height
-            );
-            imgData.data.set(f.patch);
-            patchCtx.putImageData(imgData, 0, 0);
-            compCtx.drawImage(patchCanvas, f.dims.left, f.dims.top);
-
-            const frameCopy = document.createElement("canvas");
-            frameCopy.width = gw;
-            frameCopy.height = gh;
-            frameCopy.getContext("2d")?.drawImage(compCanvas, 0, 0);
-            builtFrames.push(frameCopy);
-          }
-
-          if (builtFrames.length > 0 && standeeCtx && standeeCanvasTex) {
-            standeeFrameCanvases = builtFrames;
-            standeeGifIdx = 0;
-            standeeCtx.clearRect(0, 0, 512, 512);
-            standeeCtx.drawImage(builtFrames[0], 0, 0, 512, 512);
-            standeeCanvasTex.needsUpdate = true;
-          }
-        } catch (err) {
-          console.error("Standee GIF decode error:", err);
-          standeeTex = textureLoader.load(STANDEE_IMAGE_URL);
-          standeeTex.colorSpace = THREE.SRGBColorSpace;
-          standeeMat.map = standeeTex;
-          standeeMat.needsUpdate = true;
-        }
-      })();
-    } else {
-      standeeTex = textureLoader.load(STANDEE_IMAGE_URL);
-      standeeTex.colorSpace = THREE.SRGBColorSpace;
-      standeeMat.map = standeeTex;
-      standeeMat.needsUpdate = true;
-    }
 
     const mikuGroup = new THREE.Group();
     mikuGroup.position.set(-1.02, 0.81, -0.74);
@@ -1649,6 +1575,87 @@ export function WorkspaceScene() {
     );
     mikuAcrylic.position.y = 0.145;
     mikuGroup.add(mikuAcrylic);
+
+    if (isStandeeGif) {
+      mikuAcrylic.visible = false;
+      void (async () => {
+        try {
+          const resp = await fetch(STANDEE_IMAGE_URL);
+          const buf = await resp.arrayBuffer();
+          const gif = parseGIF(buf);
+          const frames = decompressFrames(gif, true);
+          if (!frames || frames.length === 0) return;
+
+          const gw = gif.lsd.width || 512;
+          const gh = gif.lsd.height || 512;
+          const compBuf = new Uint8ClampedArray(gw * gh * 4);
+          const frameGeo = new THREE.PlaneGeometry(0.22, 0.29);
+
+          for (let i = 0; i < frames.length; i++) {
+            const f = frames[i];
+            if (i > 0 && frames[i - 1].disposalType === 2) {
+              const prev = frames[i - 1].dims;
+              for (let py = 0; py < prev.height; py++) {
+                const rowStart = ((prev.top + py) * gw + prev.left) * 4;
+                compBuf.fill(0, rowStart, rowStart + prev.width * 4);
+              }
+            }
+            const { left, top, width: fw, height: fh } = f.dims;
+            for (let py = 0; py < fh; py++) {
+              for (let px = 0; px < fw; px++) {
+                const srcIdx = (py * fw + px) * 4;
+                const a = f.patch[srcIdx + 3];
+                if (a === 0) continue;
+                const dstIdx = ((top + py) * gw + (left + px)) * 4;
+                compBuf[dstIdx] = f.patch[srcIdx];
+                compBuf[dstIdx + 1] = f.patch[srcIdx + 1];
+                compBuf[dstIdx + 2] = f.patch[srcIdx + 2];
+                compBuf[dstIdx + 3] = a;
+              }
+            }
+
+            const frameData = new Uint8Array(compBuf);
+            const tex = new THREE.DataTexture(
+              frameData,
+              gw,
+              gh,
+              THREE.RGBAFormat
+            );
+            tex.flipY = true;
+            tex.colorSpace = THREE.SRGBColorSpace;
+            tex.magFilter = THREE.NearestFilter;
+            tex.minFilter = THREE.LinearFilter;
+            tex.needsUpdate = true;
+            standeeTextures.push(tex);
+
+            const mat = new THREE.MeshBasicMaterial({
+              map: tex,
+              transparent: true,
+              alphaTest: 0.08,
+              side: THREE.DoubleSide,
+            });
+            const mesh = new THREE.Mesh(frameGeo, mat);
+            mesh.position.y = 0.145;
+            mesh.visible = i === 0;
+            mikuGroup.add(mesh);
+            standeeFrameMeshes.push(mesh);
+          }
+          standeeGifIdx = 0;
+        } catch (err) {
+          console.error("Standee GIF decode error:", err);
+          standeeTex = textureLoader.load(STANDEE_IMAGE_URL);
+          standeeTex.colorSpace = THREE.SRGBColorSpace;
+          standeeMat.map = standeeTex;
+          standeeMat.needsUpdate = true;
+          mikuAcrylic.visible = true;
+        }
+      })();
+    } else {
+      standeeTex = textureLoader.load(STANDEE_IMAGE_URL);
+      standeeTex.colorSpace = THREE.SRGBColorSpace;
+      standeeMat.map = standeeTex;
+      standeeMat.needsUpdate = true;
+    }
 
     // Ambient Particles
     const particleCount = 40;
@@ -1994,20 +2001,14 @@ export function WorkspaceScene() {
         laptopCanvasTex.needsUpdate = true;
       }
 
-      if (standeeFrameCanvases.length > 1 && standeeCtx && standeeCanvasTex) {
+      if (standeeFrameMeshes.length > 1) {
         const nextIdx =
-          Math.floor((elapsed * 1000) / 210) % standeeFrameCanvases.length;
+          Math.floor((elapsed * 1000) / 210) % standeeFrameMeshes.length;
         if (nextIdx !== standeeGifIdx) {
           standeeGifIdx = nextIdx;
-          standeeCtx.clearRect(0, 0, 512, 512);
-          standeeCtx.drawImage(
-            standeeFrameCanvases[standeeGifIdx],
-            0,
-            0,
-            512,
-            512
-          );
-          standeeCanvasTex.needsUpdate = true;
+          for (let i = 0; i < standeeFrameMeshes.length; i++) {
+            standeeFrameMeshes[i].visible = i === standeeGifIdx;
+          }
         }
       }
 
@@ -2129,9 +2130,11 @@ export function WorkspaceScene() {
       wallPosterCharTex.dispose();
       customScreenTex?.dispose();
       standeeTex?.dispose();
-      standeeCanvasTex?.dispose();
+      standeeTextures.forEach((t) => t.dispose());
+      standeeFrameMeshes.forEach((m) =>
+        (m.material as THREE.Material).dispose()
+      );
       standeeMat.dispose();
-      standeeFrameCanvases = [];
       webglRenderer.dispose();
       webglElRef.current = null;
       cssElRef.current = null;
