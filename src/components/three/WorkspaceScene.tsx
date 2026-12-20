@@ -914,9 +914,6 @@ export function WorkspaceScene() {
       }
     });
 
-    const backLidDecalTex = textureLoader.load("/images/nitro-back-decal.png");
-    backLidDecalTex.colorSpace = THREE.SRGBColorSpace;
-
     let customScreenTex: THREE.Texture | null = null;
     let lastCustomSrc = "";
 
@@ -1427,25 +1424,6 @@ export function WorkspaceScene() {
           dispBox.applyMatrix4(invTilt);
           const dispSize = dispBox.getSize(new THREE.Vector3());
           const dispCenter = dispBox.getCenter(new THREE.Vector3());
-
-          const decalPlane = new THREE.Mesh(
-            new THREE.PlaneGeometry(dispSize.x * 0.94, dispSize.y * 0.92),
-            new THREE.MeshStandardMaterial({
-              map: backLidDecalTex,
-              transparent: true,
-              alphaTest: 0.12,
-              roughness: 0.45,
-              metalness: 0.2,
-              side: THREE.FrontSide,
-            })
-          );
-          decalPlane.position.set(
-            dispCenter.x,
-            dispCenter.y,
-            dispBox.min.z - 0.022
-          );
-          decalPlane.rotation.y = Math.PI;
-          laptopTiltPivot.add(decalPlane);
 
           // Compute exact tilted front plane of Nitro V15 display in laptopTiltPivot local space
           const toTilt = new THREE.Matrix4().multiplyMatrices(
@@ -2055,7 +2033,6 @@ export function WorkspaceScene() {
       heroArtTex.dispose();
       wallPosterBgTex.dispose();
       wallPosterCharTex.dispose();
-      backLidDecalTex.dispose();
       customScreenTex?.dispose();
       webglRenderer.dispose();
       webglElRef.current = null;
