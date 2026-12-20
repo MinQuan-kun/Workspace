@@ -1096,6 +1096,34 @@ export function WorkspaceScene() {
       }
     );
 
+    const applyMatteFinish = (
+      root: THREE.Object3D,
+      roughness = 0.86,
+      metalness = 0.08,
+      envMapIntensity = 0.15
+    ) => {
+      root.traverse((child) => {
+        const mesh = child as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        const mats = Array.isArray(mesh.material)
+          ? mesh.material
+          : [mesh.material];
+        for (const mat of mats) {
+          if (!mat) continue;
+          const std = mat as THREE.MeshStandardMaterial;
+          if (std.transparent && std.opacity < 0.95) continue;
+          std.roughnessMap = null;
+          std.metalnessMap = null;
+          std.roughness = roughness;
+          std.metalness = metalness;
+          std.envMapIntensity = envMapIntensity;
+          std.needsUpdate = true;
+        }
+      });
+    };
+
     // Load Gaming Keyboard GLB
     gltfLoader.load(
       "/models/keyboard.glb",
@@ -1114,24 +1142,7 @@ export function WorkspaceScene() {
         kbModel.position.z -= center.z;
         kbModel.position.y -= finalBox.min.y;
 
-        kbModel.traverse((child) => {
-          const mesh = child as THREE.Mesh;
-          if (mesh.isMesh) {
-            mesh.castShadow = true;
-            mesh.receiveShadow = true;
-            const mats = Array.isArray(mesh.material)
-              ? mesh.material
-              : [mesh.material];
-            for (const mat of mats) {
-              if (!mat) continue;
-              const std = mat as THREE.MeshStandardMaterial;
-              std.roughness = 0.86;
-              std.metalness = 0.08;
-              std.envMapIntensity = 0.2;
-              std.needsUpdate = true;
-            }
-          }
-        });
+        applyMatteFinish(kbModel, 0.88, 0.05, 0.12);
 
         kbGroup.add(kbModel);
       },
@@ -1159,13 +1170,7 @@ export function WorkspaceScene() {
         pcModel.position.z -= center.z;
         pcModel.position.y -= finalBox.min.y;
 
-        pcModel.traverse((child) => {
-          const mesh = child as THREE.Mesh;
-          if (mesh.isMesh) {
-            mesh.castShadow = true;
-            mesh.receiveShadow = true;
-          }
-        });
+        applyMatteFinish(pcModel, 0.84, 0.12, 0.16);
 
         pcGroup.add(pcModel);
       },
