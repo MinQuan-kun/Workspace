@@ -13,25 +13,13 @@ import {
   CSS3DRenderer,
 } from "three/examples/jsm/renderers/CSS3DRenderer.js";
 import { useLocale } from "next-intl";
-import {
-  ImagePlus,
-  Lamp,
-  Sliders,
-  Snowflake,
-  Volume2,
-  VolumeX,
-  X,
-} from "lucide-react";
+import { Snowflake, Volume2, VolumeX } from "lucide-react";
 import { IkkunOS } from "@/components/three/IkkunOS";
 import { Loading3DScreen } from "@/components/three/Loading3DScreen";
 import {
-  ACCENT_PRESETS,
-  ALLOW_PERSONAL_CUSTOMIZE,
   DEFAULT_RIG_CONFIG,
   RIG_STORAGE_KEY,
-  type DeskAccessory,
   type RigConfig,
-  type ScreenWallpaperMode,
 } from "@/components/three/rigConfig";
 import { soundEngine } from "@/components/three/soundEngine";
 
@@ -91,7 +79,6 @@ export function WorkspaceScene() {
 
   const [cameraMode, setCameraMode] = useState<CameraMode>("room");
   const [rigConfig, setRigConfig] = useState<RigConfig>(DEFAULT_RIG_CONFIG);
-  const [customizerOpen, setCustomizerOpen] = useState(false);
   const [osContainer, setOsContainer] = useState<HTMLDivElement | null>(null);
   const [laptopOsContainer, setLaptopOsContainer] =
     useState<HTMLDivElement | null>(null);
@@ -112,7 +99,6 @@ export function WorkspaceScene() {
   const hasEnteredMonitorRef = useRef(false);
   const returningToRoomRef = useRef(false);
   const rigConfigRef = useRef<RigConfig>(DEFAULT_RIG_CONFIG);
-  const applyLaptopScreenRef = useRef<((cfg: RigConfig) => void) | null>(null);
   const webglElRef = useRef<HTMLCanvasElement | null>(null);
   const cssElRef = useRef<HTMLElement | null>(null);
 
@@ -171,7 +157,6 @@ export function WorkspaceScene() {
   useEffect(() => {
     rigConfigRef.current = rigConfig;
     soundEngine.enabled = rigConfig.soundEnabled;
-    applyLaptopScreenRef.current?.(rigConfig);
   }, [rigConfig]);
 
   useEffect(() => {
@@ -721,27 +706,10 @@ export function WorkspaceScene() {
     laptopTiltPivot.rotation.x = 0.24;
     laptopGroup.add(laptopTiltPivot);
 
-    // Dynamic Laptop Screen Textures (glTF Display material uses flipY = false)
-    let laptopDisplayMat: THREE.MeshStandardMaterial | null = null;
-    let originalNitroMap: THREE.Texture | null = null;
-    let originalNitroEmissiveMap: THREE.Texture | null = null;
-
-    const laptopScreenCanvas = document.createElement("canvas");
-    laptopScreenCanvas.width = 640;
-    laptopScreenCanvas.height = 400;
-    const laptopScreenCtx = laptopScreenCanvas.getContext("2d");
-    const laptopCanvasTex = new THREE.CanvasTexture(laptopScreenCanvas);
-    laptopCanvasTex.colorSpace = THREE.SRGBColorSpace;
-    laptopCanvasTex.flipY = false;
-
-    const heroArtTex = textureLoader.load("/images/hero/hero-bg.jpg");
-    heroArtTex.colorSpace = THREE.SRGBColorSpace;
-    heroArtTex.flipY = false;
-
-    const wallPosterBgTex = textureLoader.load("/images/hero/hero-bg.jpg");
+    const wallPosterBgTex = textureLoader.load("/images/hero/pic1.jpg");
     wallPosterBgTex.colorSpace = THREE.SRGBColorSpace;
     const wallPosterCharTex = textureLoader.load(
-      "/images/hero/hero-character.jpg"
+      "/images/hero/pic2.jpg"
     );
     wallPosterCharTex.colorSpace = THREE.SRGBColorSpace;
 
@@ -843,139 +811,6 @@ export function WorkspaceScene() {
         }
       }
     });
-
-    let customScreenTex: THREE.Texture | null = null;
-    let lastCustomSrc = "";
-
-    // Animated GIF Frame Player using WebCodecs ImageDecoder
-    interface GifFrameItem {
-      bitmap: ImageBitmap;
-      durationMs: number;
-    }
-    let gifFrames: GifFrameItem[] = [];
-    let gifFrameIdx = 0;
-    let gifElapsedMs = 0;
-    let gifActive = false;
-
-    const clearGifFrames = () => {
-      gifActive = false;
-      gifFrames.forEach((f) => f.bitmap.close());
-      gifFrames = [];
-      gifFrameIdx = 0;
-      gifElapsedMs = 0;
-    };
-
-    const decodeGifDataUrl = async (dataUrl: string) => {
-      clearGifFrames();
-      try {
-        const ImageDecoderCtor = (
-          window as unknown as {
-            ImageDecoder?: new (init: {
-              data: BufferSource;
-              type: string;
-            }) => {
-              tracks: { ready: Promise<void>; selectedTrack?: { frameCount: number } };
-              decode: (opts: { frameIndex: number }) => Promise<{
-                image: {
-                  duration?: number;
-                  close: () => void;
-                } & CanvasImageSource;
-              }>;
-              close: () => void;
-            };
-          }
-        ).ImageDecoder;
-        if (!ImageDecoderCtor) return false;
-
-        const resp = await fetch(dataUrl);
-        const buf = await resp.arrayBuffer();
-        const decoder = new ImageDecoderCtor({ data: buf, type: "image/gif" });
-        await decoder.tracks.ready;
-        const count = Math.min(
-          decoder.tracks.selectedTrack?.frameCount ?? 1,
-          180
-        );
-        const decoded: GifFrameItem[] = [];
-        for (let i = 0; i < count; i++) {
-          const res = await decoder.decode({ frameIndex: i });
-          const bitmap = await createImageBitmap(res.image);
-          const durMs = Math.max(20, Math.round((res.image.duration ?? 80000) / 1000));
-          res.image.close();
-          decoded.push({ bitmap, durationMs: durMs });
-        }
-        decoder.close();
-
-        if (decoded.length > 0 && rigConfigRef.current.laptopScreen === "custom") {
-          gifFrames = decoded;
-          gifFrameIdx = 0;
-          gifElapsedMs = 0;
-          gifActive = true;
-          if (laptopDisplayMat) {
-            laptopDisplayMat.map = laptopCanvasTex;
-            laptopDisplayMat.emissiveMap = laptopCanvasTex;
-            laptopDisplayMat.emissive = new THREE.Color("#ffffff");
-            laptopDisplayMat.emissiveIntensity = 0.85;
-            laptopDisplayMat.needsUpdate = true;
-          }
-          return true;
-        }
-        decoded.forEach((d) => d.bitmap.close());
-      } catch (err) {
-        console.warn("GIF decode fallback to static image:", err);
-      }
-      return false;
-    };
-
-    const applyLaptopScreen = (cfg: RigConfig) => {
-      if (!laptopDisplayMat) return;
-      let targetTex: THREE.Texture | null = null;
-
-      if (cfg.laptopScreen !== "custom") {
-        clearGifFrames();
-      }
-
-      if (cfg.laptopScreen === "nitro") {
-        targetTex = originalNitroMap;
-      } else if (cfg.laptopScreen === "hero-art") {
-        targetTex = heroArtTex;
-      } else if (cfg.laptopScreen === "custom" && cfg.laptopCustomImage) {
-        const isGif = cfg.laptopCustomImage.startsWith("data:image/gif");
-        if (cfg.laptopCustomImage !== lastCustomSrc) {
-          lastCustomSrc = cfg.laptopCustomImage;
-          if (isGif) {
-            void decodeGifDataUrl(cfg.laptopCustomImage);
-          } else {
-            clearGifFrames();
-            customScreenTex?.dispose();
-      standeeTex?.dispose();
-      standeeTextures.forEach((t) => t.dispose());
-      standeeFrameMeshes.forEach((m) =>
-        (m.material as THREE.Material).dispose()
-      );
-      standeeMat.dispose();
-            customScreenTex = textureLoader.load(cfg.laptopCustomImage);
-            customScreenTex.colorSpace = THREE.SRGBColorSpace;
-            customScreenTex.flipY = false;
-          }
-        }
-        targetTex = isGif && gifActive ? laptopCanvasTex : customScreenTex;
-      } else {
-        targetTex = laptopCanvasTex;
-      }
-
-      if (targetTex) {
-        laptopDisplayMat.map = targetTex;
-        if (cfg.laptopScreen === "nitro") {
-          laptopDisplayMat.emissiveMap = originalNitroEmissiveMap;
-        } else {
-          laptopDisplayMat.emissiveMap = targetTex;
-          laptopDisplayMat.emissive = new THREE.Color("#ffffff");
-          laptopDisplayMat.emissiveIntensity = 0.85;
-        }
-        laptopDisplayMat.needsUpdate = true;
-      }
-    };
-    applyLaptopScreenRef.current = applyLaptopScreen;
 
     const dracoLoader = new DRACOLoader();
     dracoLoader.setDecoderPath("/draco/");
@@ -1437,9 +1272,6 @@ export function WorkspaceScene() {
                 mat.side = THREE.DoubleSide;
                 if (mat.name === "Display") {
                   displayMesh = mesh;
-                  laptopDisplayMat = mat as THREE.MeshStandardMaterial;
-                  originalNitroMap = laptopDisplayMat.map;
-                  originalNitroEmissiveMap = laptopDisplayMat.emissiveMap;
                 }
               }
             }
@@ -1519,13 +1351,6 @@ export function WorkspaceScene() {
 
           // Hide original Nitro display mesh so it never occludes the CSS3D IKKUN.OS screen
           disp.visible = false;
-          if (laptopDisplayMat) {
-            laptopDisplayMat.map = null;
-            laptopDisplayMat.emissiveMap = null;
-            laptopDisplayMat.color.setHex(0x05060b);
-            laptopDisplayMat.emissive.setHex(0x000000);
-            laptopDisplayMat.needsUpdate = true;
-          }
 
           // Mount IKKUN.OS CSS3D screen + WebGL hole-punch flush onto Nitro V15 display
           const laptopCssObject = new CSS3DObject(laptopOsMount);
@@ -1562,8 +1387,6 @@ export function WorkspaceScene() {
             .copy(laptopTarget)
             .addScaledVector(laptopNormal, 1.12);
         }
-
-        applyLaptopScreen(rigConfigRef.current);
       },
       undefined,
       (err) => {
@@ -1826,13 +1649,9 @@ export function WorkspaceScene() {
       if (tag === "INPUT" || tag === "TEXTAREA") return;
 
       if (e.key === "Escape") {
-        setCustomizerOpen((open) => {
-          if (open) return false;
-          if (cameraModeRef.current !== "room") {
-            setCameraMode("room");
-          }
-          return false;
-        });
+        if (cameraModeRef.current !== "room") {
+          setCameraMode("room");
+        }
         return;
       }
 
@@ -1863,7 +1682,6 @@ export function WorkspaceScene() {
     const moveForward = new THREE.Vector3();
     const moveRight = new THREE.Vector3();
     let lastClockUpdate = -1;
-    let lastFrameTime = performance.now();
 
     const lastCssMatrix = new THREE.Matrix4();
     let cssDirty = true;
@@ -1873,18 +1691,13 @@ export function WorkspaceScene() {
 
     const animate = () => {
       if (document.hidden) {
-        lastFrameTime = performance.now();
         rafId = requestAnimationFrame(animate);
         return;
       }
       if (isLoadingRef.current && firstFrameAfterLoad) {
-        lastFrameTime = performance.now();
         rafId = requestAnimationFrame(animate);
         return;
       }
-      const nowMs = performance.now();
-      const dtMs = Math.min(100, nowMs - lastFrameTime);
-      lastFrameTime = nowMs;
       const elapsed = clock.getElapsedTime();
       const cfg = rigConfigRef.current;
 
@@ -1896,8 +1709,7 @@ export function WorkspaceScene() {
       laptopGroup.visible = true;
       bezelMat.color.set("#0b0d14");
 
-      mikuGroup.visible =
-        cfg.deskAccessory === "both" || cfg.deskAccessory === "miku-standee";
+      mikuGroup.visible = true;
       christmasGroup.visible = cfg.christmasEvent;
 
       if (cfg.christmasEvent) {
@@ -1918,20 +1730,11 @@ export function WorkspaceScene() {
       }
 
       const sec = Math.floor(elapsed);
-      if (sec !== lastClockUpdate || cfg.laptopScreen === "telemetry") {
-        if (sec !== lastClockUpdate) {
-          lastClockUpdate = sec;
-          const now = new Date();
-          const timeStr = now.toLocaleTimeString([], {
-            hour: "2-digit",
-            minute: "2-digit",
-            hour12: false,
-          });
-          const dayStr = now
-            .toLocaleDateString("en-US", { weekday: "long" })
-            .toUpperCase();
+      if (sec !== lastClockUpdate) {
+        lastClockUpdate = sec;
+        const now = new Date();
 
-          if (alarmClockCtx) {
+        if (alarmClockCtx) {
             const hrs24 = now.getHours();
             const ampm = hrs24 >= 12 ? "PM" : "AM";
             const hrs12 = String(hrs24 % 12 || 12).padStart(2, "0");
@@ -1957,79 +1760,7 @@ export function WorkspaceScene() {
               alarmClockMat.needsUpdate = true;
             }
           }
-
-          if (laptopScreenCtx && cfg.laptopScreen === "monday-clock") {
-            const grad = laptopScreenCtx.createLinearGradient(0, 0, 640, 400);
-            grad.addColorStop(0, "#1e3a8a");
-            grad.addColorStop(0.55, "#60a5fa");
-            grad.addColorStop(1, cfg.accentColor);
-            laptopScreenCtx.fillStyle = grad;
-            laptopScreenCtx.fillRect(0, 0, 640, 400);
-
-            laptopScreenCtx.fillStyle = "rgba(255,255,255,0.2)";
-            laptopScreenCtx.beginPath();
-            laptopScreenCtx.ellipse(320, 260, 400, 75, -0.08, 0, Math.PI * 2);
-            laptopScreenCtx.fill();
-
-            laptopScreenCtx.fillStyle = "#ffffff";
-            laptopScreenCtx.font = "bold 42px sans-serif";
-            laptopScreenCtx.textAlign = "center";
-            laptopScreenCtx.fillText(dayStr, 320, 175);
-            laptopScreenCtx.font = "20px monospace";
-            laptopScreenCtx.fillText(`IKKUN // ${timeStr}`, 320, 220);
-            laptopCanvasTex.needsUpdate = true;
-          }
         }
-
-        if (
-          laptopScreenCtx &&
-          cfg.laptopScreen === "telemetry" &&
-          Math.floor(elapsed * 12) % 2 === 0
-        ) {
-          laptopScreenCtx.fillStyle = "#080910";
-          laptopScreenCtx.fillRect(0, 0, 640, 400);
-          laptopScreenCtx.fillStyle = cfg.accentColor;
-          laptopScreenCtx.font = "bold 24px monospace";
-          laptopScreenCtx.textAlign = "left";
-          laptopScreenCtx.fillText("NITRO V15 // IKKUN.SYS", 36, 54);
-
-          laptopScreenCtx.fillStyle = "#7dd3fc";
-          laptopScreenCtx.font = "18px monospace";
-          laptopScreenCtx.fillText(
-            `GPU: RTX · ${Math.floor(44 + Math.sin(elapsed) * 5)}°C`,
-            36,
-            98
-          );
-          laptopScreenCtx.fillText("RESONANCE ENGINE: ACTIVE", 36, 130);
-
-          for (let b = 0; b < 22; b++) {
-            const barH =
-              25 + Math.abs(Math.sin(elapsed * 2.8 + b * 0.5)) * 165;
-            laptopScreenCtx.fillStyle =
-              b % 3 === 0 ? "#7dd3fc" : cfg.accentColor;
-            laptopScreenCtx.fillRect(36 + b * 26, 360 - barH, 16, barH);
-          }
-          laptopCanvasTex.needsUpdate = true;
-        }
-      }
-
-      // Render animated GIF frame onto Laptop screen when custom GIF is active
-      if (
-        gifActive &&
-        gifFrames.length > 0 &&
-        laptopScreenCtx &&
-        cfg.laptopScreen === "custom"
-      ) {
-        gifElapsedMs += dtMs;
-        const current = gifFrames[gifFrameIdx];
-        if (gifElapsedMs >= current.durationMs) {
-          gifElapsedMs = 0;
-          gifFrameIdx = (gifFrameIdx + 1) % gifFrames.length;
-        }
-        laptopScreenCtx.clearRect(0, 0, 640, 400);
-        laptopScreenCtx.drawImage(gifFrames[gifFrameIdx].bitmap, 0, 0, 640, 400);
-        laptopCanvasTex.needsUpdate = true;
-      }
 
       if (standeeFrameMeshes.length > 1) {
         const nextIdx =
@@ -2042,10 +1773,8 @@ export function WorkspaceScene() {
         }
       }
 
-      const targetIntensity = cfg.lampOn ? 6.5 : 0.4;
-      backWallGlow.intensity +=
-        (targetIntensity - backWallGlow.intensity) * 0.1;
-      lightbarSpot.intensity = cfg.lampOn ? 3.8 : 0.3;
+      backWallGlow.intensity = 6.5;
+      lightbarSpot.intensity = 3.8;
 
       const mode = cameraModeRef.current;
       if (mode === "monitor") {
@@ -2149,16 +1878,11 @@ export function WorkspaceScene() {
       controls.dispose();
       pmremGenerator.dispose();
       envTexture.dispose();
-      applyLaptopScreenRef.current = null;
-      clearGifFrames();
       feltTex.dispose();
       vspBadgeTex.dispose();
       alarmClockTex.dispose();
-      laptopCanvasTex.dispose();
-      heroArtTex.dispose();
       wallPosterBgTex.dispose();
       wallPosterCharTex.dispose();
-      customScreenTex?.dispose();
       standeeTex?.dispose();
       standeeTextures.forEach((t) => t.dispose());
       standeeFrameMeshes.forEach((m) =>
@@ -2200,13 +1924,9 @@ export function WorkspaceScene() {
           <IkkunOS
             locale={locale}
             deviceLabel="IKKUN.OS"
-            screenMode={rigConfig.monitorScreen}
-            customWallpaper={rigConfig.monitorCustomImage}
             isFocused={cameraMode === "monitor"}
             rigConfig={rigConfig}
-            onUpdateRig={updateRig}
             onFocusMonitor={() => setCameraMode("monitor")}
-            onExitMonitor={() => setCameraMode("room")}
             onToggleLocale={() => {
               const nextLocale = locale === "en" ? "vi" : "en";
               window.location.href = `/${nextLocale}/3d`;
@@ -2221,13 +1941,9 @@ export function WorkspaceScene() {
             locale={locale}
             variant="laptop"
             deviceLabel="NITRO V15"
-            screenMode={rigConfig.laptopScreen}
-            customWallpaper={rigConfig.laptopCustomImage}
             isFocused={cameraMode === "laptop"}
             rigConfig={rigConfig}
-            onUpdateRig={updateRig}
             onFocusMonitor={() => setCameraMode("laptop")}
-            onExitMonitor={() => setCameraMode("room")}
             onToggleLocale={() => {
               const nextLocale = locale === "en" ? "vi" : "en";
               window.location.href = `/${nextLocale}/3d`;
@@ -2258,240 +1974,15 @@ export function WorkspaceScene() {
               updateRig({ christmasEvent: !rigConfig.christmasEvent })
             }
             className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 font-mono text-xs uppercase tracking-wider transition-all cursor-pointer ${rigConfig.christmasEvent
-                ? "bg-emerald-600/85 text-white border border-amber-300/60 shadow-[0_0_16px_rgba(16,185,129,0.45)]"
-                : "glass-panel text-muted hover:text-white"
+              ? "bg-emerald-600/85 text-white border border-amber-300/60 shadow-[0_0_16px_rgba(16,185,129,0.45)]"
+              : "glass-panel text-muted hover:text-white"
               }`}
           >
             <Snowflake className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Event: Noel</span>
           </button>
-
-          <button
-            type="button"
-            onClick={() => updateRig({ lampOn: !rigConfig.lampOn })}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 font-mono text-xs uppercase tracking-wider transition-all cursor-pointer ${rigConfig.lampOn
-                ? "bg-resonance/80 text-white border border-lavender/50"
-                : "glass-panel text-muted"
-              }`}
-          >
-            <Lamp className="h-3.5 w-3.5" />
-            <span className="hidden md:inline">
-              {locale === "vi" ? "Đèn" : "Lamp"}
-            </span>
-          </button>
-
-          {ALLOW_PERSONAL_CUSTOMIZE && (
-            <button
-              type="button"
-              onClick={() => setCustomizerOpen((p) => !p)}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 font-mono text-xs uppercase tracking-wider transition-all cursor-pointer ${customizerOpen
-                  ? "bg-spectral/25 text-spectral border border-spectral/50"
-                  : "glass-panel text-light hover:border-lavender/45"
-                }`}
-            >
-              <Sliders className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">
-                {locale === "vi" ? "Thiết kế PC" : "Customize PC"}
-              </span>
-            </button>
-          )}
         </div>
       </div>
-
-      {/* 3D PC Customizer Floating Drawer */}
-      {ALLOW_PERSONAL_CUSTOMIZE && customizerOpen && cameraMode === "room" && (
-        <div className="fixed top-28 sm:top-20 right-4 sm:right-6 z-40 w-[calc(100vw-2rem)] sm:w-80 max-h-[70vh] overflow-y-auto rounded-2xl glass-panel-elevated p-5 space-y-4 shadow-2xl border border-lavender/35">
-          <div className="flex items-center justify-between">
-            <div className="font-mono text-xs uppercase tracking-widest text-spectral">
-              {locale === "vi" ? "TÙY BIẾN GÓC MÁY 3D" : "3D RIG STUDIO"}
-            </div>
-            <button
-              type="button"
-              onClick={() => setCustomizerOpen(false)}
-              className="text-muted hover:text-white cursor-pointer"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-
-          <div className="space-y-1.5">
-            <div className="font-mono text-[11px] text-muted uppercase">
-              Desk Setup
-            </div>
-            <div className="grid grid-cols-3 gap-1.5">
-              {(
-                [
-                  ["both", "All"],
-                  ["crystal-lamp", "Crystal"],
-                  ["miku-standee", "Miku"],
-                ] as [DeskAccessory, string][]
-              ).map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => updateRig({ deskAccessory: id })}
-                  className={`py-1.5 rounded-lg font-mono text-xs cursor-pointer ${rigConfig.deskAccessory === id
-                      ? "bg-resonance text-white"
-                      : "bg-void/60 text-muted hover:text-white"
-                    }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <div className="font-mono text-[11px] text-muted uppercase">
-              {locale === "vi" ? "Màn hình chính (VSP)" : "Main Monitor"}
-            </div>
-            <div className="grid grid-cols-2 gap-1.5">
-              {(
-                [
-                  ["hero-art", "Anime World"],
-                  ["monday-clock", "Windows Blue"],
-                  ["telemetry", "Cyber Dark"],
-                  ["nitro", "Avatar"],
-                ] as [ScreenWallpaperMode, string][]
-              ).map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => updateRig({ monitorScreen: id })}
-                  className={`py-1.5 px-2 rounded-lg font-mono text-[11px] cursor-pointer ${rigConfig.monitorScreen === id
-                      ? "bg-resonance text-white"
-                      : "bg-void/60 text-muted hover:text-white"
-                    }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <label className="mt-1.5 w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-spectral/35 bg-void/70 hover:bg-spectral/15 py-1.5 font-mono text-[11px] text-spectral cursor-pointer transition-colors">
-              <ImagePlus className="h-3.5 w-3.5" />
-              <span>
-                {locale === "vi"
-                  ? "Tải ảnh / GIF màn hình chính..."
-                  : "Upload Main Monitor Image / GIF..."}
-              </span>
-              <input
-                type="file"
-                accept="image/*,.gif"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (!file) return;
-                  const reader = new FileReader();
-                  reader.onload = () => {
-                    if (typeof reader.result === "string") {
-                      updateRig({
-                        monitorScreen: "custom",
-                        monitorCustomImage: reader.result,
-                      });
-                    }
-                  };
-                  reader.readAsDataURL(file);
-                }}
-              />
-            </label>
-          </div>
-
-          <div className="space-y-1.5">
-            <div className="font-mono text-[11px] text-muted uppercase">
-              {locale === "vi" ? "Màn hình Laptop" : "Laptop Screen"}
-            </div>
-            <div className="grid grid-cols-2 gap-1.5">
-              {(
-                [
-                  ["monday-clock", "Windows Blue"],
-                  ["hero-art", "Anime World"],
-                  ["telemetry", "Cyber Dark"],
-                  ["nitro", "Avatar"],
-                ] as [ScreenWallpaperMode, string][]
-              ).map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => updateRig({ laptopScreen: id })}
-                  className={`py-1.5 px-2 rounded-lg font-mono text-[11px] cursor-pointer ${rigConfig.laptopScreen === id
-                      ? "bg-resonance text-white"
-                      : "bg-void/60 text-muted hover:text-white"
-                    }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <label className="mt-1.5 w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-spectral/35 bg-void/70 hover:bg-spectral/15 py-1.5 font-mono text-[11px] text-spectral cursor-pointer transition-colors">
-              <ImagePlus className="h-3.5 w-3.5" />
-              <span>
-                {locale === "vi"
-                  ? "Tải ảnh / GIF màn hình laptop..."
-                  : "Upload Laptop Image / GIF..."}
-              </span>
-              <input
-                type="file"
-                accept="image/*,.gif"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (!file) return;
-                  const reader = new FileReader();
-                  reader.onload = () => {
-                    if (typeof reader.result === "string") {
-                      updateRig({
-                        laptopScreen: "custom",
-                        laptopCustomImage: reader.result,
-                      });
-                    }
-                  };
-                  reader.readAsDataURL(file);
-                }}
-              />
-            </label>
-          </div>
-
-          <div className="space-y-1.5">
-            <div className="font-mono text-[11px] text-muted uppercase">
-              {locale === "vi" ? "Sự kiện đặc biệt" : "Special Event"}
-            </div>
-            <button
-              type="button"
-              onClick={() =>
-                updateRig({ christmasEvent: !rigConfig.christmasEvent })
-              }
-              className={`w-full py-2 px-3 rounded-lg font-mono text-xs flex items-center justify-between cursor-pointer transition-colors ${rigConfig.christmasEvent
-                  ? "bg-emerald-600/85 text-white border border-amber-300/50"
-                  : "bg-void/60 text-muted hover:text-white"
-                }`}
-            >
-              <span>{locale === "vi" ? "Giáng Sinh / Noel" : "Christmas / Noel"}</span>
-              <span>{rigConfig.christmasEvent ? "ON" : "OFF"}</span>
-            </button>
-          </div>
-
-          <div className="space-y-1.5">
-            <div className="font-mono text-[11px] text-muted uppercase">
-              RGB Lighting
-            </div>
-            <div className="flex items-center gap-2.5">
-              {ACCENT_PRESETS.map((c) => (
-                <button
-                  key={c.hex}
-                  type="button"
-                  onClick={() => updateRig({ accentColor: c.hex })}
-                  title={c.name}
-                  style={{ backgroundColor: c.hex }}
-                  className={`h-7 w-7 rounded-full cursor-pointer border-2 transition-transform ${rigConfig.accentColor === c.hex
-                      ? "border-white scale-110"
-                      : "border-transparent opacity-75"
-                    }`}
-                />
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
 
       {cameraMode === "room" && !isLoading && (
         <div className="pointer-events-none fixed bottom-5 inset-x-0 z-30 flex justify-center px-4">

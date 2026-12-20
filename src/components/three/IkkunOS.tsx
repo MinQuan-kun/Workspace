@@ -13,7 +13,6 @@ import {
   Rocket,
   RotateCcw,
   RotateCw,
-  Sliders,
   Sparkles,
   Square,
   Swords,
@@ -24,11 +23,8 @@ import {
 import { GAME_PROTOTYPES } from "@/data/portfolio";
 import { PlayableArcadeGame } from "@/components/three/PlayableArcadeGame";
 import {
-  ACCENT_PRESETS,
   ALLOW_PERSONAL_CUSTOMIZE,
-  type DeskAccessory,
   type RigConfig,
-  type ScreenWallpaperMode,
 } from "@/components/three/rigConfig";
 import { soundEngine } from "@/components/three/soundEngine";
 
@@ -39,7 +35,6 @@ type AppId =
   | "game-usagimon"
   | "game-mikupix"
   | "games"
-  | "rig"
   | "music";
 
 interface CustomRepoGame {
@@ -54,13 +49,9 @@ interface IkkunOSProps {
   locale: "en" | "vi";
   variant?: "main" | "laptop";
   deviceLabel?: string;
-  screenMode?: ScreenWallpaperMode;
-  customWallpaper?: string;
   isFocused: boolean;
   rigConfig: RigConfig;
-  onUpdateRig: (patch: Partial<RigConfig>) => void;
   onFocusMonitor: () => void;
-  onExitMonitor: () => void;
   onToggleLocale: () => void;
 }
 
@@ -98,11 +89,8 @@ export function IkkunOS({
   locale,
   variant = "main",
   deviceLabel = "IKKUN.OS",
-  screenMode,
-  customWallpaper,
   isFocused,
   rigConfig,
-  onUpdateRig,
   onFocusMonitor,
   onToggleLocale,
 }: IkkunOSProps) {
@@ -322,13 +310,6 @@ export function IkkunOS({
             icon: Gamepad2,
             gradient: "from-[#8b5cf6] to-[#6366f1]",
           },
-          {
-            id: "rig" as AppId,
-            label: "RigStudio",
-            windowTitle: "RigStudio — 3D Setup",
-            icon: Sliders,
-            gradient: "from-[#6366f1] to-[#a855f7]",
-          },
         ]
         : []),
     ];
@@ -356,8 +337,6 @@ export function IkkunOS({
     variant === "laptop" ? laptopDesktopIcons : mainDesktopIcons;
 
   const activeCustomGame = customGames.find((g) => g.id === selectedGameTab);
-  const activeWallpaperMode = screenMode ?? rigConfig.monitorScreen;
-  const activeCustomImg = customWallpaper ?? rigConfig.monitorCustomImage;
 
   return (
     <div
@@ -366,30 +345,16 @@ export function IkkunOS({
       }}
       className="relative w-[1280px] h-[800px] bg-[#080910] text-[#f5f3ff] overflow-hidden select-none flex flex-col justify-between font-sans"
     >
-      {/* Dynamic Wallpaper */}
-      {activeWallpaperMode === "custom" && activeCustomImg ? (
-        <img
-          src={activeCustomImg}
-          alt=""
-          className="absolute inset-0 w-full h-full object-fill pointer-events-none"
-        />
-      ) : activeWallpaperMode === "nitro" ? (
-        <img
-          src="/images/character/avatar.jpg"
-          alt=""
-          className="absolute inset-0 w-full h-full object-fill pointer-events-none"
-        />
-      ) : activeWallpaperMode === "hero-art" ? (
-        <img
-          src="/images/screen/main_screen.jpg"
-          alt=""
-          className="absolute inset-0 w-full h-full object-fill pointer-events-none"
-        />
-      ) : activeWallpaperMode === "monday-clock" ? (
-        <div className="absolute inset-0 bg-gradient-to-br from-[#1e3a8a] via-[#4c1d95] to-[#0f172a] pointer-events-none" />
-      ) : (
-        <div className="absolute inset-0 bg-[#050711] pointer-events-none" />
-      )}
+      {/* Fixed Wallpaper */}
+      <img
+        src={
+          variant === "laptop"
+            ? "/images/screen/laptop_screen.jpg"
+            : "/images/screen/main_screen.jpg"
+        }
+        alt=""
+        className="absolute inset-0 w-full h-full object-fill pointer-events-none"
+      />
 
       {/* Shutdown Overlay */}
       {isShutdown && (
@@ -926,134 +891,7 @@ export function IkkunOS({
                 </div>
               )}
 
-              {/* 4. RIG STUDIO (CUSTOMIZE 3D PC) */}
-              {activeApp === "rig" && (
-                <div className="space-y-6">
-                  <div>
-                    <h2 className="text-xl font-bold text-white">
-                      {locale === "vi"
-                        ? "Thiết kế Máy Tính 3D Cá Nhân"
-                        : "Personal 3D PC Rig Studio"}
-                    </h2>
-                    <p className="text-xs text-[#94a3b8] mt-1">
-                      {locale === "vi"
-                        ? "Thay đổi kiểu màn hình, vỏ case PC, màu đèn RGB và phụ kiện trên bàn ngay lập tức."
-                        : "Customize monitor style, PC case, RGB lighting, and desk accessories in real time."}
-                    </p>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="rounded-xl bg-[#15182d] border border-white/10 p-4 space-y-2.5">
-                      <div className="font-mono text-xs text-[#7dd3fc] uppercase">
-                        {locale === "vi"
-                          ? "Màn hình chính (VSP)"
-                          : "Main Monitor Wallpaper"}
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        {(
-                          [
-                            ["hero-art", "Anime World"],
-                            ["monday-clock", "Windows Blue"],
-                            ["telemetry", "Cyber Dark"],
-                            ["nitro", "Avatar"],
-                          ] as [ScreenWallpaperMode, string][]
-                        ).map(([id, label]) => (
-                          <button
-                            key={id}
-                            type="button"
-                            onClick={() => onUpdateRig({ monitorScreen: id })}
-                            className={`px-3 py-1.5 rounded-lg font-mono text-xs cursor-pointer ${rigConfig.monitorScreen === id
-                                ? "bg-[#7856c9] text-white"
-                                : "bg-white/5 text-[#94a3b8]"
-                              }`}
-                          >
-                            {label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="rounded-xl bg-[#15182d] border border-white/10 p-4 space-y-2.5">
-                      <div className="font-mono text-xs text-[#7dd3fc] uppercase">
-                        {locale === "vi"
-                          ? "Màn hình Laptop (Nitro V15)"
-                          : "Laptop Screen Wallpaper"}
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        {(
-                          [
-                            ["monday-clock", "Windows Blue"],
-                            ["hero-art", "Anime World"],
-                            ["telemetry", "Cyber Dark"],
-                            ["nitro", "Avatar"],
-                          ] as [ScreenWallpaperMode, string][]
-                        ).map(([id, label]) => (
-                          <button
-                            key={id}
-                            type="button"
-                            onClick={() => onUpdateRig({ laptopScreen: id })}
-                            className={`px-3 py-1.5 rounded-lg font-mono text-xs cursor-pointer ${rigConfig.laptopScreen === id
-                                ? "bg-[#7856c9] text-white"
-                                : "bg-white/5 text-[#94a3b8]"
-                              }`}
-                          >
-                            {label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="rounded-xl bg-[#15182d] border border-white/10 p-4 space-y-2.5">
-                      <div className="font-mono text-xs text-[#7dd3fc] uppercase">
-                        RGB Accent Color
-                      </div>
-                      <div className="flex flex-wrap gap-2.5">
-                        {ACCENT_PRESETS.map((c) => (
-                          <button
-                            key={c.hex}
-                            type="button"
-                            onClick={() => onUpdateRig({ accentColor: c.hex })}
-                            title={c.name}
-                            style={{ backgroundColor: c.hex }}
-                            className={`h-8 w-8 rounded-full cursor-pointer border-2 ${rigConfig.accentColor === c.hex
-                                ? "border-white scale-110"
-                                : "border-transparent opacity-75"
-                              }`}
-                          />
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="rounded-xl bg-[#15182d] border border-white/10 p-4 space-y-2.5">
-                      <div className="font-mono text-xs text-[#7dd3fc] uppercase">
-                        Desk Accessories
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        {(
-                          [
-                            ["both", "Crystal + Miku"],
-                            ["crystal-lamp", "Crystal Only"],
-                            ["miku-standee", "Miku Only"],
-                          ] as [DeskAccessory, string][]
-                        ).map(([id, label]) => (
-                          <button
-                            key={id}
-                            type="button"
-                            onClick={() => onUpdateRig({ deskAccessory: id })}
-                            className={`px-3 py-1.5 rounded-lg font-mono text-xs cursor-pointer ${rigConfig.deskAccessory === id
-                                ? "bg-[#7856c9] text-white"
-                                : "bg-white/5 text-[#94a3b8]"
-                              }`}
-                          >
-                            {label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-              {/* 5. LAPTOP MUSIC PLAYER */}
+              {/* 4. LAPTOP MUSIC PLAYER */}
               {activeApp === "music" && (() => {
                 const resolved = resolveMusicSource(activeMusicUrl);
                 return (
