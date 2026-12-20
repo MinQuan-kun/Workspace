@@ -443,15 +443,7 @@ export function WorkspaceScene() {
     mouseGroup.position.set(0.68, 0.81, -0.25);
     scene.add(mouseGroup);
 
-    // Under-Monitor Items: Puck + Dual Speakers + Mini Plant + Live Digital Clock
-    const puck = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.062, 0.066, 0.042, 24),
-      darkMetalMat
-    );
-    puck.position.set(-0.48, 0.822, -0.68);
-    puck.castShadow = true;
-    scene.add(puck);
-
+    // Under-Monitor Items: Dual Speakers + Live Digital Clock
     const speakerLeftGroup = new THREE.Group();
     speakerLeftGroup.position.set(-0.76, 0.802, -0.72);
     speakerLeftGroup.rotation.y = 0.22;
@@ -461,21 +453,6 @@ export function WorkspaceScene() {
     speakerRightGroup.position.set(0.64, 0.802, -0.72);
     speakerRightGroup.rotation.y = -0.22;
     scene.add(speakerRightGroup);
-
-    const pot = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.055, 0.045, 0.09, 16),
-      darkMetalMat
-    );
-    pot.position.set(0.41, 0.845, -0.7);
-    pot.castShadow = true;
-    scene.add(pot);
-
-    const plant = new THREE.Mesh(
-      new THREE.DodecahedronGeometry(0.065, 1),
-      new THREE.MeshStandardMaterial({ color: "#15803d", roughness: 0.72 })
-    );
-    plant.position.set(0.41, 0.92, -0.7);
-    scene.add(plant);
 
     // 3D Alarm Clock (Real glTF Model + Live Local Time Display)
     const alarmClockGroup = new THREE.Group();
