@@ -1585,6 +1585,7 @@ export function WorkspaceScene() {
                   ready: Promise<void>;
                   selectedTrack?: { frameCount: number };
                 };
+                completed?: Promise<void>;
                 decode: (opts: { frameIndex: number }) => Promise<{
                   image: {
                     duration?: number;
@@ -1606,6 +1607,9 @@ export function WorkspaceScene() {
           const buf = await resp.arrayBuffer();
           const decoder = new ImageDecoderCtor({ data: buf, type: "image/gif" });
           await decoder.tracks.ready;
+          if (decoder.completed) {
+            await decoder.completed.catch(() => {});
+          }
           const count = Math.min(
             decoder.tracks.selectedTrack?.frameCount ?? 1,
             180
@@ -1998,22 +2002,22 @@ export function WorkspaceScene() {
         laptopCanvasTex.needsUpdate = true;
       }
 
-      if (standeeGifFrames.length > 0 && standeeCtx && standeeCanvasTex) {
+      if (standeeGifFrames.length > 1 && standeeCtx && standeeCanvasTex) {
         standeeGifElapsed += dtMs;
         const cur = standeeGifFrames[standeeGifIdx];
         if (standeeGifElapsed >= cur.durationMs) {
           standeeGifElapsed = 0;
           standeeGifIdx = (standeeGifIdx + 1) % standeeGifFrames.length;
+          standeeCtx.clearRect(0, 0, 512, 640);
+          standeeCtx.drawImage(
+            standeeGifFrames[standeeGifIdx].bitmap,
+            0,
+            0,
+            512,
+            640
+          );
+          standeeCanvasTex.needsUpdate = true;
         }
-        standeeCtx.clearRect(0, 0, 512, 640);
-        standeeCtx.drawImage(
-          standeeGifFrames[standeeGifIdx].bitmap,
-          0,
-          0,
-          512,
-          640
-        );
-        standeeCanvasTex.needsUpdate = true;
       }
 
       const targetIntensity = cfg.lampOn ? 6.5 : 0.4;
