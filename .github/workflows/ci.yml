@@ -36,5 +36,5 @@ jobs:
 
       - name: Build production bundle
         env:
-          NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || 'https://ikkun-portfolio.vercel.app' }}
+          NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || 'https://workspace-phi-inky.vercel.app' }}
         run: npm run build
