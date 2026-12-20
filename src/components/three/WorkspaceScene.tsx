@@ -1540,35 +1540,12 @@ export function WorkspaceScene() {
     pcGroup.rotation.y = 0.16;
     scene.add(pcGroup);
 
-    const crystalMat = new THREE.MeshStandardMaterial({
-      color: "#a78bfa",
-      emissive: "#7856c9",
-      emissiveIntensity: 1.4,
-      roughness: 0.2,
-      metalness: 0.6,
-    });
-    const crystalGroup = new THREE.Group();
-    crystalGroup.position.set(-1.02, 0.82, -0.74);
-    scene.add(crystalGroup);
-    crystalGroup.add(
-      new THREE.Mesh(
-        new THREE.CylinderGeometry(0.11, 0.13, 0.04, 16),
-        darkMetalMat
-      )
-    );
-    const crystal = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.11, 0),
-      crystalMat
-    );
-    crystal.position.y = 0.2;
-    crystalGroup.add(crystal);
-
     const mikuTex = textureLoader.load("/images/character/avatar-pixel.jpg");
     mikuTex.colorSpace = THREE.SRGBColorSpace;
 
     const mikuGroup = new THREE.Group();
-    mikuGroup.position.set(-1.18, 0.81, -0.14);
-    mikuGroup.rotation.y = 0.35;
+    mikuGroup.position.set(-1.02, 0.81, -0.74);
+    mikuGroup.rotation.y = 0.25;
     scene.add(mikuGroup);
 
     mikuGroup.add(
@@ -1789,14 +1766,11 @@ export function WorkspaceScene() {
       accentBasicMat.color.set(cfg.accentColor);
       backWallGlow.color.set(cfg.accentColor);
       pcInternalLight.color.set(cfg.accentColor);
-      crystalMat.emissive.set(cfg.accentColor);
 
       crtBackShell.visible = false;
       laptopGroup.visible = true;
       bezelMat.color.set("#0b0d14");
 
-      crystalGroup.visible =
-        cfg.deskAccessory === "both" || cfg.deskAccessory === "crystal-lamp";
       mikuGroup.visible =
         cfg.deskAccessory === "both" || cfg.deskAccessory === "miku-standee";
       christmasGroup.visible = cfg.christmasEvent;
@@ -1932,14 +1906,10 @@ export function WorkspaceScene() {
         laptopCanvasTex.needsUpdate = true;
       }
 
-      crystal.rotation.y = elapsed * 0.7;
-      crystal.position.y = 0.2 + Math.sin(elapsed * 1.8) * 0.025;
-
       const targetIntensity = cfg.lampOn ? 6.5 : 0.4;
       backWallGlow.intensity +=
         (targetIntensity - backWallGlow.intensity) * 0.1;
       lightbarSpot.intensity = cfg.lampOn ? 3.8 : 0.3;
-      crystalMat.emissiveIntensity = cfg.lampOn ? 1.4 : 0.2;
 
       const mode = cameraModeRef.current;
       if (mode === "monitor") {
