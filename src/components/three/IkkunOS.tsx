@@ -263,6 +263,7 @@ export function IkkunOS({
     icon: typeof Gamepad2 | string;
     iconImage?: string;
     gradient: string;
+    hidden?: boolean;
   }[] = [
       {
         id: "about",
@@ -271,7 +272,7 @@ export function IkkunOS({
           locale === "vi"
             ? "About Me — Portfolio 2D"
             : "About Me — 2D Portfolio",
-        icon: "/images/icons/about.png",
+        icon: "/images/icons/about.jpg",
         gradient: "from-[#7856c9] to-[#7dd3fc]",
       },
       {
@@ -280,6 +281,7 @@ export function IkkunOS({
         windowTitle: "UsagiMon Dash — Built-in Mini Game",
         icon: Sparkles,
         gradient: "from-[#a855f7] to-[#ec4899]",
+        hidden: true,
       },
       {
         id: "game-platformer",
@@ -287,6 +289,7 @@ export function IkkunOS({
         windowTitle: "Basic Platformer — Unity WebGL",
         icon: Rocket,
         gradient: "from-[#3b82f6] to-[#06b6d4]",
+        hidden: true,
       },
       {
         id: "game-usagimon",
@@ -294,6 +297,7 @@ export function IkkunOS({
         windowTitle: "UsagiMon RPG — C++ OpenGL",
         icon: Swords,
         gradient: "from-[#f59e0b] to-[#ef4444]",
+        hidden: true,
       },
       {
         id: "game-mikupix",
@@ -301,6 +305,7 @@ export function IkkunOS({
         windowTitle: "MikuPix Studio — Web Game",
         icon: Palette,
         gradient: "from-[#14b8a6] to-[#38bdf8]",
+        hidden: true,
       },
       ...(ALLOW_PERSONAL_CUSTOMIZE
         ? [
@@ -310,6 +315,7 @@ export function IkkunOS({
             windowTitle: "Repo Games — Custom Arcade",
             icon: Gamepad2,
             gradient: "from-[#8b5cf6] to-[#6366f1]",
+            hidden: true,
           },
         ]
         : []),
@@ -322,6 +328,7 @@ export function IkkunOS({
     icon: typeof Gamepad2 | string;
     iconImage?: string;
     gradient: string;
+    hidden?: boolean;
   }[] = [
       {
         id: "music",
@@ -335,8 +342,9 @@ export function IkkunOS({
       },
     ];
 
-  const desktopIcons =
-    variant === "laptop" ? laptopDesktopIcons : mainDesktopIcons;
+  const desktopIcons = (
+    variant === "laptop" ? laptopDesktopIcons : mainDesktopIcons
+  ).filter((item) => !item.hidden);
 
   const activeCustomGame = customGames.find((g) => g.id === selectedGameTab);
 
@@ -452,8 +460,8 @@ export function IkkunOS({
                       : undefined
                   }
                   className={`w-24 self-start flex flex-col items-center justify-start gap-1.5 px-2 py-2 rounded-xl transition-all cursor-pointer border ${selected
-                      ? "shadow-lg"
-                      : "hover:bg-white/10 hover:border-white/20 border-transparent"
+                    ? "shadow-lg"
+                    : "hover:bg-white/10 hover:border-white/20 border-transparent"
                     }`}
                 >
                   <div
@@ -587,8 +595,8 @@ export function IkkunOS({
                               setSelectedGameTab("dash");
                             }}
                             className={`px-3 py-1.5 rounded-lg font-mono text-xs cursor-pointer ${selectedGameTab === "dash"
-                                ? "bg-[#7856c9] text-white"
-                                : "bg-white/5 text-[#94a3b8] hover:text-white"
+                              ? "bg-[#7856c9] text-white"
+                              : "bg-white/5 text-[#94a3b8] hover:text-white"
                               }`}
                           >
                             UsagiMon Dash (Playable)
@@ -600,8 +608,8 @@ export function IkkunOS({
                               setSelectedGameTab("platformer");
                             }}
                             className={`px-3 py-1.5 rounded-lg font-mono text-xs cursor-pointer ${selectedGameTab === "platformer"
-                                ? "bg-[#7856c9] text-white"
-                                : "bg-white/5 text-[#94a3b8] hover:text-white"
+                              ? "bg-[#7856c9] text-white"
+                              : "bg-white/5 text-[#94a3b8] hover:text-white"
                               }`}
                           >
                             Unity: Basic Platformer
@@ -613,8 +621,8 @@ export function IkkunOS({
                               setSelectedGameTab("usagimon");
                             }}
                             className={`px-3 py-1.5 rounded-lg font-mono text-xs cursor-pointer ${selectedGameTab === "usagimon"
-                                ? "bg-[#7856c9] text-white"
-                                : "bg-white/5 text-[#94a3b8] hover:text-white"
+                              ? "bg-[#7856c9] text-white"
+                              : "bg-white/5 text-[#94a3b8] hover:text-white"
                               }`}
                           >
                             OpenGL: UsagiMon RPG
@@ -626,8 +634,8 @@ export function IkkunOS({
                               setSelectedGameTab("mikupix");
                             }}
                             className={`px-3 py-1.5 rounded-lg font-mono text-xs cursor-pointer ${selectedGameTab === "mikupix"
-                                ? "bg-[#7856c9] text-white"
-                                : "bg-white/5 text-[#94a3b8] hover:text-white"
+                              ? "bg-[#7856c9] text-white"
+                              : "bg-white/5 text-[#94a3b8] hover:text-white"
                               }`}
                           >
                             MikuPix Studio
@@ -638,8 +646,8 @@ export function IkkunOS({
                               type="button"
                               onClick={() => setSelectedGameTab(cg.id)}
                               className={`px-3 py-1.5 rounded-lg font-mono text-xs cursor-pointer ${selectedGameTab === cg.id
-                                  ? "bg-[#7856c9] text-white"
-                                  : "bg-white/5 text-[#7dd3fc] hover:text-white"
+                                ? "bg-[#7856c9] text-white"
+                                : "bg-white/5 text-[#7dd3fc] hover:text-white"
                                 }`}
                             >
                               {cg.title}
@@ -1085,8 +1093,8 @@ export function IkkunOS({
               soundEngine.playClick();
             }}
             className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${startMenuOpen
-                ? "bg-[#7dd3fc]/20 text-white border border-[#7dd3fc]/50"
-                : "bg-white/10 hover:bg-white/15 text-white border border-white/10"
+              ? "bg-[#7dd3fc]/20 text-white border border-[#7dd3fc]/50"
+              : "bg-white/10 hover:bg-white/15 text-white border border-white/10"
               }`}
           >
             <span className="grid grid-cols-2 gap-0.5">
@@ -1122,8 +1130,8 @@ export function IkkunOS({
                     }
                   }}
                   className={`relative inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${isActive
-                      ? "bg-white/15 text-white"
-                      : "bg-white/5 text-[#cbd5e1] hover:text-white hover:bg-white/10"
+                    ? "bg-white/15 text-white"
+                    : "bg-white/5 text-[#cbd5e1] hover:text-white hover:bg-white/10"
                     }`}
                 >
                   {imgSrc ? (
