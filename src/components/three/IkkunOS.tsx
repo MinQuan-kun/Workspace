@@ -28,14 +28,7 @@ import {
 } from "@/components/three/rigConfig";
 import { soundEngine } from "@/components/three/soundEngine";
 
-type AppId =
-  | "about"
-  | "game-dash"
-  | "game-platformer"
-  | "game-usagimon"
-  | "game-mikupix"
-  | "games"
-  | "music";
+type AppId = string;
 
 interface CustomRepoGame {
   id: string;
@@ -256,14 +249,13 @@ export function IkkunOS({
     setBootNonce((n) => n + 1);
   };
 
-  const mainDesktopIcons: {
+  const baseMainDesktopIcons: {
     id: AppId;
     label: string;
     windowTitle: string;
     icon: typeof Gamepad2 | string;
     iconImage?: string;
     gradient: string;
-    hidden?: boolean;
   }[] = [
       {
         id: "about",
@@ -281,7 +273,6 @@ export function IkkunOS({
         windowTitle: "UsagiMon Dash — Built-in Mini Game",
         icon: Sparkles,
         gradient: "from-[#a855f7] to-[#ec4899]",
-        hidden: true,
       },
       {
         id: "game-platformer",
@@ -289,7 +280,6 @@ export function IkkunOS({
         windowTitle: "Basic Platformer — Unity WebGL",
         icon: Rocket,
         gradient: "from-[#3b82f6] to-[#06b6d4]",
-        hidden: true,
       },
       {
         id: "game-usagimon",
@@ -297,7 +287,6 @@ export function IkkunOS({
         windowTitle: "UsagiMon RPG — C++ OpenGL",
         icon: Swords,
         gradient: "from-[#f59e0b] to-[#ef4444]",
-        hidden: true,
       },
       {
         id: "game-mikupix",
@@ -305,7 +294,6 @@ export function IkkunOS({
         windowTitle: "MikuPix Studio — Web Game",
         icon: Palette,
         gradient: "from-[#14b8a6] to-[#38bdf8]",
-        hidden: true,
       },
       ...(ALLOW_PERSONAL_CUSTOMIZE
         ? [
@@ -315,11 +303,22 @@ export function IkkunOS({
             windowTitle: "Repo Games — Custom Arcade",
             icon: Gamepad2,
             gradient: "from-[#8b5cf6] to-[#6366f1]",
-            hidden: true,
           },
         ]
         : []),
+      ...rigConfig.customApps.map((ca) => ({
+        id: ca.id,
+        label: ca.label,
+        windowTitle: ca.windowTitle || `${ca.label} — ${ca.engine}`,
+        icon: ca.icon || Gamepad2,
+        gradient: ca.gradient || "from-[#7856c9] to-[#7dd3fc]",
+      })),
     ];
+
+  const mainDesktopIcons = baseMainDesktopIcons.map((item) => ({
+    ...item,
+    iconImage: rigConfig.appIcons[item.id] ?? item.iconImage,
+  }));
 
   const laptopDesktopIcons: {
     id: AppId;
@@ -328,7 +327,6 @@ export function IkkunOS({
     icon: typeof Gamepad2 | string;
     iconImage?: string;
     gradient: string;
-    hidden?: boolean;
   }[] = [
       {
         id: "music",
@@ -338,15 +336,19 @@ export function IkkunOS({
             ? "Music Player — Phát nhạc từ Link"
             : "Music Player — Link Stream",
         icon: Music,
+        iconImage: rigConfig.appIcons["music"],
         gradient: "from-[#ec4899] to-[#8b5cf6]",
       },
     ];
 
   const desktopIcons = (
     variant === "laptop" ? laptopDesktopIcons : mainDesktopIcons
-  ).filter((item) => !item.hidden);
+  ).filter((item) => !rigConfig.hiddenApps.includes(item.id));
 
   const activeCustomGame = customGames.find((g) => g.id === selectedGameTab);
+  const activeProjectCustomApp = rigConfig.customApps.find(
+    (a) => a.id === activeApp
+  );
 
   return (
     <div
@@ -355,12 +357,12 @@ export function IkkunOS({
       }}
       className="relative w-[1280px] h-[800px] bg-[#080910] text-[#f5f3ff] overflow-hidden select-none flex flex-col justify-between font-sans"
     >
-      {/* Fixed Wallpaper */}
+      {/* Configurable Wallpaper (Synced from workspace-config.json) */}
       <img
         src={
           variant === "laptop"
-            ? "/images/screen/laptop_screen.jpg"
-            : "/images/screen/main_screen.jpg"
+            ? rigConfig.laptopWallpaper
+            : rigConfig.mainWallpaper
         }
         alt=""
         className="absolute inset-0 w-full h-full object-fill pointer-events-none"
@@ -899,7 +901,49 @@ export function IkkunOS({
                   </div>
                 )}
 
-              {/* 2. ABOUT ME — EMBEDDED 2D PORTFOLIO WINDOW */}
+              {/* 2. CUSTOM PROJECT APPS (ADDED VIA DEV STUDIO) */}
+              {activeProjectCustomApp && (
+                <div className="flex-1 flex flex-col gap-2.5 min-h-0 h-full">
+                  <div className="flex items-center justify-between shrink-0">
+                    <div>
+                      <h3 className="font-bold text-base text-white">
+                        {activeProjectCustomApp.label}
+                      </h3>
+                      <span className="font-mono text-xs text-[#7dd3fc]">
+                        {activeProjectCustomApp.engine}
+                      </span>
+                    </div>
+                    {activeProjectCustomApp.repoUrl && (
+                      <a
+                        href={activeProjectCustomApp.repoUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-3 py-1.5 font-mono text-xs text-[#d8c9ff]"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                        GitHub Repo
+                      </a>
+                    )}
+                  </div>
+                  {activeProjectCustomApp.playUrl ? (
+                    <iframe
+                      src={activeProjectCustomApp.playUrl}
+                      title={activeProjectCustomApp.label}
+                      loading="lazy"
+                      allow="fullscreen; autoplay; gamepad"
+                      className="w-full flex-1 min-h-[460px] rounded-xl border border-[#a78bfa]/30 bg-black"
+                    />
+                  ) : (
+                    <div className="rounded-xl bg-[#15182d] border border-white/15 p-8 text-center text-sm text-[#94a3b8]">
+                      {locale === "vi"
+                        ? "Ứng dụng này chưa có Play URL, hãy mở GitHub Repo ở góc trên."
+                        : "No Play URL provided. Open the GitHub Repo above."}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* 3. ABOUT ME — EMBEDDED 2D PORTFOLIO WINDOW */}
               {activeApp === "about" && (
                 <div className="flex-1 flex flex-col gap-2.5 h-full">
                   <div className="flex items-center justify-between gap-2 rounded-lg bg-[#15182d] border border-white/10 px-3 py-1.5 shrink-0">

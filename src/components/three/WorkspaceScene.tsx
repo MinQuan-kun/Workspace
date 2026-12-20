@@ -13,11 +13,13 @@ import {
   CSS3DRenderer,
 } from "three/examples/jsm/renderers/CSS3DRenderer.js";
 import { useLocale } from "next-intl";
-import { Volume2, VolumeX } from "lucide-react";
+import { Sliders, Volume2, VolumeX } from "lucide-react";
+import { DevStudioDrawer } from "@/components/three/DevStudioDrawer";
 import { IkkunOS } from "@/components/three/IkkunOS";
 import { Loading3DScreen } from "@/components/three/Loading3DScreen";
 import {
   DEFAULT_RIG_CONFIG,
+  IS_DEV_MODE,
   RIG_STORAGE_KEY,
   type RigConfig,
 } from "@/components/three/rigConfig";
@@ -79,6 +81,7 @@ export function WorkspaceScene() {
 
   const [cameraMode, setCameraMode] = useState<CameraMode>("room");
   const [rigConfig, setRigConfig] = useState<RigConfig>(DEFAULT_RIG_CONFIG);
+  const [devOpen, setDevOpen] = useState(false);
   const [osContainer, setOsContainer] = useState<HTMLDivElement | null>(null);
   const [laptopOsContainer, setLaptopOsContainer] =
     useState<HTMLDivElement | null>(null);
@@ -112,7 +115,9 @@ export function WorkspaceScene() {
         const raw = localStorage.getItem(RIG_STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw) as Partial<RigConfig>;
-          setRigConfig((prev) => ({ ...prev, ...parsed }));
+          if (typeof parsed.soundEnabled === "boolean") {
+            setRigConfig((prev) => ({ ...prev, soundEnabled: parsed.soundEnabled! }));
+          }
         }
       } catch {
         // ignore storage errors
@@ -125,9 +130,12 @@ export function WorkspaceScene() {
     setRigConfig((prev) => {
       const next = { ...prev, ...patch };
       try {
-        localStorage.setItem(RIG_STORAGE_KEY, JSON.stringify(next));
+        localStorage.setItem(
+          RIG_STORAGE_KEY,
+          JSON.stringify({ soundEnabled: next.soundEnabled })
+        );
       } catch {
-        // Large custom GIFs may exceed localStorage quota; keep in memory for current session
+        // ignore storage errors
       }
       return next;
     });
@@ -1690,21 +1698,23 @@ export function WorkspaceScene() {
       bezelMat.color.set("#0b0d14");
 
       mikuGroup.visible = true;
-      christmasGroup.visible = true;
+      christmasGroup.visible = cfg.christmasEvent;
 
-      fairyBulbs.forEach((b) => {
-        const scale = 0.82 + Math.sin(elapsed * 4 + b.phase) * 0.25;
-        b.mesh.scale.setScalar(scale);
-      });
-      const posArr = snowGeo.attributes.position.array as Float32Array;
-      for (let s = 0; s < snowCount; s++) {
-        posArr[s * 3 + 1] -= 0.008;
-        posArr[s * 3] += Math.sin(elapsed + s) * 0.0015;
-        if (posArr[s * 3 + 1] < 0.05) {
-          posArr[s * 3 + 1] = 4.2;
+      if (cfg.christmasEvent) {
+        fairyBulbs.forEach((b) => {
+          const scale = 0.82 + Math.sin(elapsed * 4 + b.phase) * 0.25;
+          b.mesh.scale.setScalar(scale);
+        });
+        const posArr = snowGeo.attributes.position.array as Float32Array;
+        for (let s = 0; s < snowCount; s++) {
+          posArr[s * 3 + 1] -= 0.008;
+          posArr[s * 3] += Math.sin(elapsed + s) * 0.0015;
+          if (posArr[s * 3 + 1] < 0.05) {
+            posArr[s * 3 + 1] = 4.2;
+          }
         }
+        snowGeo.attributes.position.needsUpdate = true;
       }
-      snowGeo.attributes.position.needsUpdate = true;
 
       const sec = Math.floor(elapsed);
       if (sec !== lastClockUpdate) {
@@ -1941,8 +1951,32 @@ export function WorkspaceScene() {
               <VolumeX className="h-4 w-4 text-muted" />
             )}
           </button>
+
+          {IS_DEV_MODE && (
+            <button
+              type="button"
+              onClick={() => setDevOpen((p) => !p)}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 font-mono text-xs uppercase tracking-wider transition-all cursor-pointer ${
+                devOpen
+                  ? "bg-spectral/25 text-spectral border border-spectral/50"
+                  : "glass-panel text-light hover:border-lavender/45"
+              }`}
+            >
+              <Sliders className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Dev Studio</span>
+            </button>
+          )}
         </div>
       </div>
+
+      {IS_DEV_MODE && devOpen && (
+        <DevStudioDrawer
+          locale={locale}
+          rigConfig={rigConfig}
+          onUpdateRig={updateRig}
+          onClose={() => setDevOpen(false)}
+        />
+      )}
 
       {cameraMode === "room" && !isLoading && (
         <div className="pointer-events-none fixed bottom-5 inset-x-0 z-30 flex justify-center px-4">

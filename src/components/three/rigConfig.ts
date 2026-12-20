@@ -1,17 +1,49 @@
-export interface RigConfig {
-  accentColor: string;
-  soundEnabled: boolean;
-  christmasEvent: boolean;
+import workspaceJson from "@/data/workspace-config.json";
+
+export interface CustomAppConfig {
+  id: string;
+  label: string;
+  windowTitle: string;
+  engine: string;
+  icon: string;
+  playUrl?: string;
+  repoUrl: string;
+  gradient?: string;
 }
 
+export interface WorkspaceConfig {
+  accentColor: string;
+  christmasEvent: boolean;
+  mainWallpaper: string;
+  laptopWallpaper: string;
+  hiddenApps: string[];
+  appIcons: Record<string, string>;
+  customApps: CustomAppConfig[];
+}
+
+export interface RigConfig extends WorkspaceConfig {
+  soundEnabled: boolean;
+}
+
+export const INITIAL_WORKSPACE_CONFIG: WorkspaceConfig =
+  workspaceJson as WorkspaceConfig;
+
 export const DEFAULT_RIG_CONFIG: RigConfig = {
-  accentColor: "#7856c9",
+  ...INITIAL_WORKSPACE_CONFIG,
   soundEnabled: false,
-  christmasEvent: true,
 };
 
-export const RIG_STORAGE_KEY = "ikkun-3d-rig-v4";
+export const ACCENT_PRESETS = [
+  { name: "Resonance Violet", hex: "#7856c9" },
+  { name: "Spectral Cyan", hex: "#7dd3fc" },
+  { name: "Miku Teal", hex: "#39c5bb" },
+  { name: "Crimson Pulse", hex: "#f43f5e" },
+  { name: "Solar Amber", hex: "#f59e0b" },
+];
 
-// Disabled on public/GitHub/production builds unless NEXT_PUBLIC_ENABLE_CUSTOMIZE=true in .env.local
-export const ALLOW_PERSONAL_CUSTOMIZE =
-  process.env.NEXT_PUBLIC_ENABLE_CUSTOMIZE === "true";
+export const RIG_STORAGE_KEY = "ikkun-3d-sound-v1";
+
+// Only true in `npm run dev` (never shown on production builds)
+export const IS_DEV_MODE = process.env.NODE_ENV === "development";
+
+export const ALLOW_PERSONAL_CUSTOMIZE = IS_DEV_MODE;
