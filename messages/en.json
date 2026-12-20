@@ -1,0 +1,173 @@
+{
+  "Meta": {
+    "title": "IKKUN.EXE — Beyond Code. Into Another World.",
+    "description": "Personal developer portfolio of Nguyen Huu Minh Quan (Ikkun) — Full-Stack & Game Developer."
+  },
+  "Nav": {
+    "home": "Home",
+    "about": "About",
+    "arsenal": "Arsenal",
+    "projects": "Projects",
+    "gameWorld": "Game World",
+    "journey": "Journey",
+    "contact": "Contact",
+    "downloadCV": "Download CV",
+    "cvSoon": "CV file coming soon",
+    "systemOnline": "SYSTEM ONLINE",
+    "menu": "Menu"
+  },
+  "Hero": {
+    "systemTag": "SYSTEM ONLINE · PORTFOLIO 2026",
+    "greeting": "HELLO, I'M IKKUN.",
+    "realName": "Nguyen Huu Minh Quan",
+    "role": "Full-Stack Developer",
+    "subRole": "Software Engineering / Game Development",
+    "description": "I build digital products and interactive experiences through code and creativity.",
+    "explore": "EXPLORE PORTFOLIO",
+    "downloadCV": "DOWNLOAD CV",
+    "scroll": "SCROLL TO EXPLORE",
+    "characterLabel": "RESONATOR // IKKUN",
+    "characterClass": "CLASS: FULL-STACK & GAME DEV",
+    "stats": {
+      "gpaLabel": "ACADEMIC GPA",
+      "yearLabel": "ACADEMIC YEAR",
+      "yearValue": "3rd Year · HCMUE",
+      "focusLabel": "CORE FOCUS",
+      "focusValue": "Web · App · Game"
+    }
+  },
+  "About": {
+    "tag": "02 // CHARACTER PROFILE",
+    "title": "About Me",
+    "subtitle": "Developer identity, academic foundation, and creative direction.",
+    "intro1": "Currently a third-year Information Technology student at Ho Chi Minh City University of Education (HCMUE). I enjoy turning ideas into functional digital products with clean architecture and responsive interfaces.",
+    "intro2": "My strengths lie in self-learning, structured problem-solving, and attention to UI/UX detail. Inspired by futuristic RPG and anime interfaces, I aim to blend technical reliability with memorable visual craft.",
+    "fields": {
+      "character": "Character",
+      "mainClass": "Main Class",
+      "secondaryClass": "Secondary Class",
+      "specialty": "Specialty",
+      "location": "Location",
+      "education": "Education",
+      "languages": "Core Languages",
+      "interests": "Interests"
+    },
+    "values": {
+      "character": "Ikkun (Nguyen Huu Minh Quan)",
+      "mainClass": "Full-Stack Developer",
+      "secondaryClass": "Game Developer",
+      "specialty": "Web / Desktop / Backend",
+      "location": "Ho Chi Minh City, Vietnam",
+      "education": "HCMUE (2023 – 2027) · GPA 3.4",
+      "languages": "TypeScript, C#, Python, C++, PHP",
+      "interests": "Anime / Games / UI Systems"
+    }
+  },
+  "Skills": {
+    "tag": "03 // DEVELOPER ARSENAL",
+    "title": "Skills & Arsenal",
+    "subtitle": "Technologies and tools applied across real web, desktop, and game projects.",
+    "inspectHint": "Select a technology badge to inspect how it is applied.",
+    "usedIn": "Applied in",
+    "proficiency": "Level",
+    "categories": {
+      "all": "All",
+      "frontend": "Frontend",
+      "backend": "Backend",
+      "game": "Game Dev",
+      "database": "Database",
+      "devops": "DevOps & Tools"
+    }
+  },
+  "Projects": {
+    "tag": "04 // QUEST LOG",
+    "title": "Featured Projects",
+    "subtitle": "Selected software engineering quests, full-stack platforms, and interactive builds.",
+    "filters": {
+      "all": "All Quests",
+      "web": "Web",
+      "app": "Desktop App",
+      "game": "Game",
+      "backend": "Full-Stack"
+    },
+    "featuredBadge": "MAIN QUEST",
+    "viewCaseStudy": "Inspect Quest",
+    "liveDemo": "Live Demo",
+    "sourceCode": "GitHub",
+    "viewAll": "View All Projects",
+    "backToProjects": "Back to Projects",
+    "backToHome": "Back to Home",
+    "statusLabels": {
+      "completed": "Completed",
+      "in-development": "In Development",
+      "prototype": "Prototype"
+    },
+    "detail": {
+      "overview": "01 // Overview",
+      "objectives": "02 // Objectives",
+      "features": "03 // Key Features",
+      "architecture": "04 // System Architecture",
+      "techStack": "05 // Tech Stack",
+      "challenges": "06 // Challenges & Solutions",
+      "challengeLabel": "Challenge",
+      "solutionLabel": "Solution",
+      "roleLabel": "My Role",
+      "statusLabel": "Quest Status",
+      "categoryLabel": "Category",
+      "linksLabel": "External Links"
+    }
+  },
+  "GameWorld": {
+    "tag": "05 // GAME WORLD",
+    "title": "Game Development",
+    "subtitle": "Playable prototypes, physics experiments, and custom rendering engines.",
+    "engineLabel": "Engine & Tech",
+    "roleLabel": "Role",
+    "mechanicsLabel": "Mechanics Implemented",
+    "playDemo": "Play WebGL Demo",
+    "viewRepo": "View Source",
+    "statusNote": "Prototype & learning builds — focused on gameplay feel, physics, and rendering fundamentals."
+  },
+  "Journey": {
+    "tag": "06 // JOURNEY LOG",
+    "title": "Experience & Education",
+    "subtitle": "Academic milestones, research contributions, and hands-on engineering growth.",
+    "expandHint": "Click an entry to view details"
+  },
+  "Achievements": {
+    "tag": "07 // ACHIEVEMENTS & CREDENTIALS",
+    "title": "Achievements & Certificates",
+    "subtitle": "Verified research publications, academic awards, and technical certifications.",
+    "researchSection": "Research & Awards",
+    "certsSection": "Verified Certificates",
+    "unlocked": "UNLOCKED",
+    "verify": "Verify Credential",
+    "doi": "View Publication (DOI)"
+  },
+  "Contact": {
+    "tag": "08 // JOIN THE PARTY",
+    "title": "THE NEXT ADVENTURE STARTS HERE.",
+    "subtitle": "Have an idea, internship opportunity, or project in mind? Let's build something meaningful together.",
+    "sendMessage": "Send a Message",
+    "discordTitle": "DISCORD PRESENCE",
+    "form": {
+      "name": "Your Name",
+      "namePlaceholder": "Enter your name...",
+      "email": "Email Address",
+      "emailPlaceholder": "you@example.com",
+      "subject": "Quest / Topic",
+      "subjectPlaceholder": "Internship, collaboration, or project...",
+      "message": "Message",
+      "messagePlaceholder": "Tell me about your idea or opportunity...",
+      "submit": "TRANSMIT MESSAGE",
+      "sending": "TRANSMITTING...",
+      "success": "Message prepared! Opening your mail client or copy details below.",
+      "errorRequired": "Please fill in your name, a valid email, and a message."
+    }
+  },
+  "Footer": {
+    "tagline": "Beyond Code. Into Another World.",
+    "builtWith": "Built with Next.js, TypeScript, Tailwind CSS & Motion.",
+    "copyright": "© 2026 IKKUN.EXE — Nguyen Huu Minh Quan."
+  }
+}

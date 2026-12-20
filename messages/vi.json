@@ -1,0 +1,173 @@
+{
+  "Meta": {
+    "title": "IKKUN.EXE — Vượt Qua Code. Bước Vào Thế Giới Khác.",
+    "description": "Portfolio cá nhân của Nguyễn Hữu Minh Quân (Ikkun) — Lập trình viên Full-Stack & Game Developer."
+  },
+  "Nav": {
+    "home": "Trang chủ",
+    "about": "Giới thiệu",
+    "arsenal": "Kỹ năng",
+    "projects": "Dự án",
+    "gameWorld": "Game World",
+    "journey": "Hành trình",
+    "contact": "Liên hệ",
+    "downloadCV": "Tải CV",
+    "cvSoon": "File CV đang được cập nhật",
+    "systemOnline": "HỆ THỐNG HOẠT ĐỘNG",
+    "menu": "Menu"
+  },
+  "Hero": {
+    "systemTag": "SYSTEM ONLINE · PORTFOLIO 2026",
+    "greeting": "XIN CHÀO, MÌNH LÀ IKKUN.",
+    "realName": "Nguyễn Hữu Minh Quân",
+    "role": "Full-Stack Developer",
+    "subRole": "Kỹ thuật Phần mềm / Phát triển Game",
+    "description": "Mình xây dựng các sản phẩm số và trải nghiệm tương tác thông qua lập trình và sáng tạo.",
+    "explore": "KHÁM PHÁ PORTFOLIO",
+    "downloadCV": "TẢI CV",
+    "scroll": "CUỘN ĐỂ KHÁM PHÁ",
+    "characterLabel": "RESONATOR // IKKUN",
+    "characterClass": "HỆ: FULL-STACK & GAME DEV",
+    "stats": {
+      "gpaLabel": "ĐIỂM GPA",
+      "yearLabel": "NĂM HỌC",
+      "yearValue": "Năm 3 · ĐH Sư Phạm TP.HCM",
+      "focusLabel": "ĐỊNH HƯỚNG",
+      "focusValue": "Web · App · Game"
+    }
+  },
+  "About": {
+    "tag": "02 // HỒ SƠ NHÂN VẬT",
+    "title": "Giới thiệu",
+    "subtitle": "Thông tin cá nhân, nền tảng học vấn và định hướng sáng tạo.",
+    "intro1": "Hiện tại mình đang là sinh viên năm 3 chuyên ngành Công nghệ Thông tin tại Trường Đại học Sư phạm TP.HCM (HCMUE). Mình yêu thích việc biến ý tưởng thành sản phẩm số hoàn chỉnh với kiến trúc rõ ràng và giao diện mượt mà.",
+    "intro2": "Điểm mạnh của mình là khả năng tự học nhanh, tư duy logic và sự tỉ mỉ trong thiết kế UI/UX. Lấy cảm hứng từ giao diện RPG và anime tương lai, mình luôn tìm cách kết hợp tính ổn định kỹ thuật với dấu ấn thẩm mỹ riêng.",
+    "fields": {
+      "character": "Nhân vật",
+      "mainClass": "Lớp chính",
+      "secondaryClass": "Lớp phụ",
+      "specialty": "Chuyên môn",
+      "location": "Khu vực",
+      "education": "Học vấn",
+      "languages": "Ngôn ngữ chính",
+      "interests": "Sở thích"
+    },
+    "values": {
+      "character": "Ikkun (Nguyễn Hữu Minh Quân)",
+      "mainClass": "Full-Stack Developer",
+      "secondaryClass": "Game Developer",
+      "specialty": "Web / Desktop / Backend",
+      "location": "TP. Hồ Chí Minh, Việt Nam",
+      "education": "ĐH Sư phạm TP.HCM (2023 – 2027) · GPA 3.4",
+      "languages": "TypeScript, C#, Python, C++, PHP",
+      "interests": "Anime / Game / Thiết kế UI"
+    }
+  },
+  "Skills": {
+    "tag": "03 // KHO VŨ KHÍ KỸ THUẬT",
+    "title": "Kỹ năng & Công nghệ",
+    "subtitle": "Các công nghệ và công cụ được áp dụng trực tiếp trong dự án Web, Desktop và Game.",
+    "inspectHint": "Chọn một công nghệ để xem chi tiết cách mình đã sử dụng.",
+    "usedIn": "Áp dụng trong",
+    "proficiency": "Mức độ",
+    "categories": {
+      "all": "Tất cả",
+      "frontend": "Frontend",
+      "backend": "Backend",
+      "game": "Game Dev",
+      "database": "Cơ sở dữ liệu",
+      "devops": "DevOps & Công cụ"
+    }
+  },
+  "Projects": {
+    "tag": "04 // NHẬT KÝ NHIỆM VỤ",
+    "title": "Dự án nổi bật",
+    "subtitle": "Các dự án kỹ thuật phần mềm, nền tảng full-stack và sản phẩm tương tác tiêu biểu.",
+    "filters": {
+      "all": "Tất cả",
+      "web": "Web",
+      "app": "Ứng dụng Desktop",
+      "game": "Game",
+      "backend": "Full-Stack"
+    },
+    "featuredBadge": "DỰ ÁN CHÍNH",
+    "viewCaseStudy": "Xem Chi Tiết",
+    "liveDemo": "Xem Demo",
+    "sourceCode": "Mã nguồn",
+    "viewAll": "Xem Tất Cả Dự Án",
+    "backToProjects": "Quay lại Dự án",
+    "backToHome": "Về Trang chủ",
+    "statusLabels": {
+      "completed": "Hoàn thành",
+      "in-development": "Đang phát triển",
+      "prototype": "Thử nghiệm"
+    },
+    "detail": {
+      "overview": "01 // Tổng quan",
+      "objectives": "02 // Mục tiêu",
+      "features": "03 // Tính năng chính",
+      "architecture": "04 // Kiến trúc hệ thống",
+      "techStack": "05 // Công nghệ sử dụng",
+      "challenges": "06 // Thách thức & Giải pháp",
+      "challengeLabel": "Thách thức",
+      "solutionLabel": "Giải pháp",
+      "roleLabel": "Vai trò",
+      "statusLabel": "Trạng thái",
+      "categoryLabel": "Phân loại",
+      "linksLabel": "Liên kết"
+    }
+  },
+  "GameWorld": {
+    "tag": "05 // THẾ GIỚI GAME",
+    "title": "Phát triển Game",
+    "subtitle": "Các bản thử nghiệm gameplay, xử lý vật lý 2D và engine đồ họa tự xây dựng.",
+    "engineLabel": "Engine & Công nghệ",
+    "roleLabel": "Vai trò",
+    "mechanicsLabel": "Cơ chế đã triển khai",
+    "playDemo": "Chơi thử WebGL",
+    "viewRepo": "Xem Mã nguồn",
+    "statusNote": "Các bản prototype và đồ án học tập — tập trung vào cảm giác điều khiển, vật lý và nền tảng đồ họa."
+  },
+  "Journey": {
+    "tag": "06 // NHẬT KÝ HÀNH TRÌNH",
+    "title": "Học vấn & Hành trình",
+    "subtitle": "Các cột mốc học tập, nghiên cứu khoa học và phát triển kỹ năng thực tế.",
+    "expandHint": "Nhấn vào từng cột mốc để xem chi tiết"
+  },
+  "Achievements": {
+    "tag": "07 // THÀNH TÍCH & CHỨNG CHỈ",
+    "title": "Thành tích & Chứng chỉ",
+    "subtitle": "Bài báo khoa học, giải thưởng sinh viên và các chứng chỉ chuyên môn đã xác thực.",
+    "researchSection": "Nghiên cứu & Giải thưởng",
+    "certsSection": "Chứng chỉ chuyên môn",
+    "unlocked": "ĐÃ MỞ KHÓA",
+    "verify": "Xác thực chứng chỉ",
+    "doi": "Xem bài báo (DOI)"
+  },
+  "Contact": {
+    "tag": "08 // GIA NHẬP TỔ ĐỘI",
+    "title": "HÀNH TRÌNH TIẾP THEO BẮT ĐẦU TẠI ĐÂY.",
+    "subtitle": "Bạn có ý tưởng, cơ hội thực tập hoặc muốn hợp tác? Hãy cùng nhau tạo nên sản phẩm ý nghĩa.",
+    "sendMessage": "Gửi Tin Nhắn",
+    "discordTitle": "TRẠNG THÁI DISCORD",
+    "form": {
+      "name": "Tên của bạn",
+      "namePlaceholder": "Nhập tên của bạn...",
+      "email": "Địa chỉ Email",
+      "emailPlaceholder": "you@example.com",
+      "subject": "Chủ đề",
+      "subjectPlaceholder": "Thực tập, hợp tác hoặc dự án...",
+      "message": "Nội dung",
+      "messagePlaceholder": "Chia sẻ ý tưởng hoặc cơ hội của bạn...",
+      "submit": "GỬI TIN NHẮN",
+      "sending": "ĐANG GỬI...",
+      "success": "Đã chuẩn bị nội dung! Đang mở ứng dụng email mặc định của bạn.",
+      "errorRequired": "Vui lòng nhập tên, email hợp lệ và nội dung tin nhắn."
+    }
+  },
+  "Footer": {
+    "tagline": "Beyond Code. Into Another World.",
+    "builtWith": "Xây dựng với Next.js, TypeScript, Tailwind CSS & Motion.",
+    "copyright": "© 2026 IKKUN.EXE — Nguyễn Hữu Minh Quân."
+  }
+}

@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local private notes (do not push to GitHub)
+LOCAL_CUSTOMIZE_NOTES.md
