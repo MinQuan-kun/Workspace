@@ -201,8 +201,6 @@ export function WorkspaceScene() {
       ? new THREE.Vector3(0, 1.52, 1.65)
       : new THREE.Vector3(0, 1.52, 0.85);
     const monitorTarget = new THREE.Vector3(0, 1.52, -0.78);
-    const rigCamPos = new THREE.Vector3(-0.28, 1.32, 0.58);
-    const rigTarget = new THREE.Vector3(-1.38, 1.15, -0.72);
 
     camera.position.copy(roomCamPos);
 
@@ -329,11 +327,6 @@ export function WorkspaceScene() {
     scene.add(leftWall);
 
     // PBR Materials & Procedural Textures
-    const whiteDeskMat = new THREE.MeshStandardMaterial({
-      color: "#eaecf2",
-      roughness: 0.42,
-      metalness: 0.08,
-    });
     const darkMetalMat = new THREE.MeshStandardMaterial({
       color: "#12141e",
       roughness: 0.28,
@@ -343,11 +336,6 @@ export function WorkspaceScene() {
       color: "#64748b",
       roughness: 0.25,
       metalness: 0.88,
-    });
-    const whitePbtMat = new THREE.MeshStandardMaterial({
-      color: "#f8fafc",
-      roughness: 0.42,
-      metalness: 0.05,
     });
     const accentBasicMat = new THREE.MeshBasicMaterial({ color: "#7856c9" });
 
@@ -455,24 +443,30 @@ export function WorkspaceScene() {
     mouseGroup.position.set(0.68, 0.81, -0.25);
     scene.add(mouseGroup);
 
-    // Under-Monitor Items: Puck + Soundbar + Mini Plant + Live Digital Clock
+    // Under-Monitor Items: Puck + Dual Speakers + Mini Plant + Live Digital Clock
     const puck = new THREE.Mesh(
       new THREE.CylinderGeometry(0.062, 0.066, 0.042, 24),
       darkMetalMat
     );
-    puck.position.set(-0.52, 0.822, -0.68);
+    puck.position.set(-0.48, 0.822, -0.68);
     puck.castShadow = true;
     scene.add(puck);
 
-    const soundbarGroup = new THREE.Group();
-    soundbarGroup.position.set(-0.02, 0.802, -0.74);
-    scene.add(soundbarGroup);
+    const speakerLeftGroup = new THREE.Group();
+    speakerLeftGroup.position.set(-0.76, 0.802, -0.72);
+    speakerLeftGroup.rotation.y = 0.22;
+    scene.add(speakerLeftGroup);
+
+    const speakerRightGroup = new THREE.Group();
+    speakerRightGroup.position.set(0.64, 0.802, -0.72);
+    speakerRightGroup.rotation.y = -0.22;
+    scene.add(speakerRightGroup);
 
     const pot = new THREE.Mesh(
       new THREE.CylinderGeometry(0.055, 0.045, 0.09, 16),
       darkMetalMat
     );
-    pot.position.set(0.45, 0.845, -0.7);
+    pot.position.set(0.41, 0.845, -0.7);
     pot.castShadow = true;
     scene.add(pot);
 
@@ -480,12 +474,12 @@ export function WorkspaceScene() {
       new THREE.DodecahedronGeometry(0.065, 1),
       new THREE.MeshStandardMaterial({ color: "#15803d", roughness: 0.72 })
     );
-    plant.position.set(0.45, 0.92, -0.7);
+    plant.position.set(0.41, 0.92, -0.7);
     scene.add(plant);
 
     // 3D Alarm Clock (Real glTF Model + Live Local Time Display)
     const alarmClockGroup = new THREE.Group();
-    alarmClockGroup.position.set(0.82, 0.802, -0.68);
+    alarmClockGroup.position.set(0.86, 0.802, -0.68);
     alarmClockGroup.rotation.y = -0.14;
     scene.add(alarmClockGroup);
 
@@ -1010,74 +1004,37 @@ export function WorkspaceScene() {
     dracoLoader.setDecoderPath("/draco/");
     const gltfLoader = new GLTFLoader(loadingManager);
     gltfLoader.setDRACOLoader(dracoLoader);
-    // Load Q Acoustics M3 Soundbar GLB
+    // Load Dual Stereo Speakers GLB
     gltfLoader.load(
-      "/models/soundbar.glb",
+      "/models/speaker.glb",
       (gltf) => {
-        const sbModel = gltf.scene;
-        const computeSbBox = () => {
-          sbModel.updateMatrixWorld(true);
-          const box = new THREE.Box3();
-          sbModel.traverse((child) => {
-            const mesh = child as THREE.Mesh;
-            if (!mesh.isMesh) return;
-            const mName = mesh.name.toLowerCase();
-            const mats = Array.isArray(mesh.material)
-              ? mesh.material
-              : [mesh.material];
-            const isFloor =
-              mName === "plane" ||
-              mName === "plane_0" ||
-              mats.some((m) => m?.name?.toLowerCase() === "floor");
-            if (isFloor) {
-              mesh.visible = false;
-              return;
-            }
-            box.expandByObject(mesh);
-          });
-          return box;
-        };
-
-        const rawBox = computeSbBox();
-        const rawSize = rawBox.getSize(new THREE.Vector3());
-        if (rawSize.z > rawSize.x) {
-          sbModel.rotation.y = Math.PI / 2;
-        }
-        const alignedBox = computeSbBox();
-        const alignedWidth = alignedBox.getSize(new THREE.Vector3()).x || 1;
-        sbModel.scale.setScalar(0.68 / alignedWidth);
-
-        const finalBox = computeSbBox();
+        const spkTemplate = gltf.scene;
+        spkTemplate.rotation.y = -Math.PI / 2;
+        spkTemplate.updateMatrixWorld(true);
+        const rawBox = new THREE.Box3().setFromObject(spkTemplate);
+        const rawHeight = rawBox.getSize(new THREE.Vector3()).y || 1;
+        spkTemplate.scale.setScalar(0.24 / rawHeight);
+        spkTemplate.updateMatrixWorld(true);
+        const finalBox = new THREE.Box3().setFromObject(spkTemplate);
         const center = finalBox.getCenter(new THREE.Vector3());
-        sbModel.position.x -= center.x;
-        sbModel.position.z -= center.z;
-        sbModel.position.y -= finalBox.min.y;
+        spkTemplate.position.x -= center.x;
+        spkTemplate.position.z -= center.z;
+        spkTemplate.position.y -= finalBox.min.y;
 
-        sbModel.traverse((child) => {
+        spkTemplate.traverse((child) => {
           const mesh = child as THREE.Mesh;
-          if (mesh.isMesh && mesh.visible) {
+          if (mesh.isMesh) {
             mesh.castShadow = true;
             mesh.receiveShadow = true;
-            const mats = Array.isArray(mesh.material)
-              ? mesh.material
-              : [mesh.material];
-            for (const mat of mats) {
-              if (!mat) continue;
-              const std = mat as THREE.MeshStandardMaterial;
-              std.map = null;
-              std.color.setHex(0x14161f);
-              std.roughness = 0.48;
-              std.metalness = 0.32;
-              std.envMapIntensity = 0.45;
-              std.needsUpdate = true;
-            }
           }
         });
-        soundbarGroup.add(sbModel);
+
+        speakerLeftGroup.add(spkTemplate);
+        speakerRightGroup.add(spkTemplate.clone(true));
       },
       undefined,
       (err) => {
-        console.error("Failed to load soundbar model:", err);
+        console.error("Failed to load speaker model:", err);
       }
     );
 
@@ -1351,50 +1308,27 @@ export function WorkspaceScene() {
       }
     );
 
-    // Load Razer Huntsman Mini keyboard
+    // Load Gaming Keyboard GLB
     gltfLoader.load(
-      "/models/razer-huntsman.glb",
+      "/models/keyboard.glb",
       (gltf) => {
         const kbModel = gltf.scene;
-        const computeBodyBox = () => {
-          kbModel.updateMatrixWorld(true);
-          const box = new THREE.Box3();
-          kbModel.traverse((child) => {
-            const mesh = child as THREE.Mesh;
-            if (!mesh.isMesh) return;
-            const lowerName = mesh.name.toLowerCase();
-            if (lowerName.includes("wire") || lowerName.includes("cable")) {
-              mesh.visible = false;
-              return;
-            }
-            box.expandByObject(mesh);
-          });
-          return box;
-        };
+        kbModel.rotation.y = -Math.PI / 2;
+        kbModel.updateMatrixWorld(true);
+        const alignedBox = new THREE.Box3().setFromObject(kbModel);
+        const alignedWidth = alignedBox.getSize(new THREE.Vector3()).x || 1;
+        kbModel.scale.setScalar(0.9 / alignedWidth);
+        kbModel.updateMatrixWorld(true);
 
-        const refBox = computeBodyBox();
-        const refSize = refBox.getSize(new THREE.Vector3());
-
-        // Align keyboard horizontally along X axis
-        if (refSize.z > refSize.x) {
-          kbModel.rotation.y = Math.PI / 2;
-        }
-
-        const alignedRefBox = computeBodyBox();
-        const alignedWidth = alignedRefBox.getSize(new THREE.Vector3()).x || 1;
-        const scale = 0.9 / alignedWidth;
-        kbModel.scale.setScalar(scale);
-
-        // Center keyboard body at (0, 0, 0) inside kbGroup and rest bottom on deskmat
-        const finalBodyBox = computeBodyBox();
-        const bodyCenter = finalBodyBox.getCenter(new THREE.Vector3());
-        kbModel.position.x -= bodyCenter.x;
-        kbModel.position.z -= bodyCenter.z;
-        kbModel.position.y -= finalBodyBox.min.y;
+        const finalBox = new THREE.Box3().setFromObject(kbModel);
+        const center = finalBox.getCenter(new THREE.Vector3());
+        kbModel.position.x -= center.x;
+        kbModel.position.z -= center.z;
+        kbModel.position.y -= finalBox.min.y;
 
         kbModel.traverse((child) => {
           const mesh = child as THREE.Mesh;
-          if (mesh.isMesh && mesh.visible) {
+          if (mesh.isMesh) {
             mesh.castShadow = true;
             mesh.receiveShadow = true;
           }
@@ -1404,90 +1338,41 @@ export function WorkspaceScene() {
       },
       undefined,
       (err) => {
-        console.error("Failed to load Razer Huntsman Mini model:", err);
+        console.error("Failed to load keyboard model:", err);
       }
     );
 
-    // Load PC Case from cyberpunk-desk GLB
+    // Load Gaming PC Case GLB
     gltfLoader.load(
-      "/models/cyberpunk-desk.glb",
+      "/models/pc-case.glb",
       (gltf) => {
-        const root = gltf.scene;
-        root.updateMatrixWorld(true);
+        const pcModel = gltf.scene;
+        pcModel.rotation.y = -Math.PI / 2;
+        pcModel.updateMatrixWorld(true);
+        const rawBox = new THREE.Box3().setFromObject(pcModel);
+        const rawHeight = rawBox.getSize(new THREE.Vector3()).y || 1;
+        pcModel.scale.setScalar(0.85 / rawHeight);
+        pcModel.updateMatrixWorld(true);
 
-        const pcMesh = root.getObjectByName("Object_8") as
-          | THREE.Mesh
-          | undefined;
+        const finalBox = new THREE.Box3().setFromObject(pcModel);
+        const center = finalBox.getCenter(new THREE.Vector3());
+        pcModel.position.x -= center.x;
+        pcModel.position.z -= center.z;
+        pcModel.position.y -= finalBox.min.y;
 
-        const extractWithWorldTransform = (objs: THREE.Object3D[]) => {
-          const wrap = new THREE.Group();
-          for (const obj of objs) {
-            const clone = obj.clone(true);
-            clone.position.set(0, 0, 0);
-            clone.rotation.set(0, 0, 0);
-            clone.scale.set(1, 1, 1);
-            clone.rotation.x = -Math.PI / 2;
-            clone.traverse((c) => {
-              const m = c as THREE.Mesh;
-              if (m.isMesh) {
-                m.castShadow = true;
-                m.receiveShadow = true;
-                const mats = Array.isArray(m.material)
-                  ? m.material
-                  : [m.material];
-                mats.forEach((mat) => {
-                  if (mat) mat.side = THREE.DoubleSide;
-                });
-              }
-            });
-            wrap.add(clone);
+        pcModel.traverse((child) => {
+          const mesh = child as THREE.Mesh;
+          if (mesh.isMesh) {
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
           }
-          wrap.updateMatrixWorld(true);
-          return wrap;
-        };
+        });
 
-        if (pcMesh) {
-          const pcWrap = extractWithWorldTransform([pcMesh]);
-          const pBox = new THREE.Box3().setFromObject(pcWrap);
-          const pSize = pBox.getSize(new THREE.Vector3());
-          const scale = 0.85 / (pSize.y || 1);
-          pcWrap.scale.setScalar(scale);
-          const finalBox = new THREE.Box3().setFromObject(pcWrap);
-          const center = finalBox.getCenter(new THREE.Vector3());
-          pcWrap.position.x -= center.x;
-          pcWrap.position.z -= center.z - 0.02;
-          pcWrap.position.y -= finalBox.min.y;
-          pcGroup.add(pcWrap);
-
-          // Clip only the far-rear / right-protruding power cord & outlet while keeping the full PC tower intact
-          pcGroup.updateMatrixWorld(true);
-          const clipRearPlane = new THREE.Plane(
-            new THREE.Vector3(0, 0, 1),
-            0.29
-          ).applyMatrix4(pcGroup.matrixWorld);
-          const clipCordRightPlane = new THREE.Plane(
-            new THREE.Vector3(-1, 0, 0),
-            0.24
-          ).applyMatrix4(pcGroup.matrixWorld);
-          pcWrap.traverse((c) => {
-            const m = c as THREE.Mesh;
-            if (m.isMesh) {
-              const mats = Array.isArray(m.material)
-                ? m.material
-                : [m.material];
-              mats.forEach((mat) => {
-                if (mat) {
-                  mat.clippingPlanes = [clipRearPlane, clipCordRightPlane];
-                  mat.needsUpdate = true;
-                }
-              });
-            }
-          });
-        }
+        pcGroup.add(pcModel);
       },
       undefined,
       (err) => {
-        console.error("Failed to load cyberpunk-desk model:", err);
+        console.error("Failed to load PC case model:", err);
       }
     );
 
