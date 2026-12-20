@@ -1548,18 +1548,11 @@ export function WorkspaceScene() {
     mikuGroup.rotation.y = 0.25;
     scene.add(mikuGroup);
 
-    mikuGroup.add(
-      new THREE.Mesh(
-        new THREE.CylinderGeometry(0.11, 0.12, 0.022, 20),
-        accentBasicMat
-      )
-    );
-
     const mikuAcrylic = new THREE.Mesh(
       new THREE.BoxGeometry(0.22, 0.29, 0.014),
       new THREE.MeshBasicMaterial({ map: mikuTex })
     );
-    mikuAcrylic.position.y = 0.16;
+    mikuAcrylic.position.y = 0.145;
     mikuGroup.add(mikuAcrylic);
 
     // Ambient Particles
