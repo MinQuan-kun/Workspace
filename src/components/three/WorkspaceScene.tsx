@@ -2251,9 +2251,13 @@ export function WorkspaceScene() {
           for (const mat of mats) {
             if (!mat) continue;
             const std = mat as THREE.MeshStandardMaterial;
-            std.color.setHex(0x1f2937);
-            std.roughness = 0.45;
-            std.metalness = 0.35;
+            // Preserve original detailed textures; only tune PBR response
+            if (!std.map) {
+              std.color.setHex(0x27303f);
+            }
+            std.roughness = 0.42;
+            std.metalness = 0.25;
+            std.envMapIntensity = 0.4;
             std.needsUpdate = true;
           }
         });
@@ -2265,27 +2269,101 @@ export function WorkspaceScene() {
       }
     );
 
-    // Reuse old RGB fan style inside the Tecware Nexus M White cavity
-    const addRgbFan = (fx: number, fy: number, fz: number, rotY: number, ringHex: string) => {
-      const fanGroup = new THREE.Group();
-      fanGroup.position.set(fx, fy, fz);
-      fanGroup.rotation.y = rotY;
-      const housing = new THREE.Mesh(
-        new THREE.BoxGeometry(0.17, 0.17, 0.028),
-        caseBlackMat
-      );
-      fanGroup.add(housing);
-      const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(0.068, 0.01, 10, 24),
-        new THREE.MeshBasicMaterial({ color: ringHex })
-      );
-      ring.position.z = 0.016;
-      fanGroup.add(ring);
-      pcGroup.add(fanGroup);
-    };
-    addRgbFan(0.01, caseFeetH + 0.56, caseD / 2 - 0.052, Math.PI, "#a78bfa");
-    addRgbFan(0.01, caseFeetH + 0.34, caseD / 2 - 0.052, Math.PI, "#38bdf8");
-    addRgbFan(0.01, caseFeetH + 0.54, -caseD / 2 + 0.038, 0, "#38bdf8");
+    // Subtle interior case light so detailed mainboard, GPU, and fans are crisp behind tempered glass
+    const caseInteriorLight = new THREE.PointLight("#f8fafc", 1.1, 0.85, 1.4);
+    caseInteriorLight.position.set(0.06, caseFeetH + psuShroudH + 0.34, 0.04);
+    pcGroup.add(caseInteriorLight);
+
+    // Load detailed PC Fan GLB (2 front intake + 1 rear exhaust)
+    gltfLoader.load(
+      "/models/pc-fan.glb",
+      (gltf) => {
+        const fanTemplate = gltf.scene;
+        fanTemplate.updateMatrixWorld(true);
+        const fBox0 = new THREE.Box3().setFromObject(fanTemplate);
+        const fSize0 = fBox0.getSize(new THREE.Vector3());
+        // Orient thinnest axis along Z so the fan blades face +Z / -Z
+        if (fSize0.y <= fSize0.x && fSize0.y <= fSize0.z) {
+          fanTemplate.rotation.x = Math.PI / 2;
+        } else if (fSize0.x <= fSize0.y && fSize0.x <= fSize0.z) {
+          fanTemplate.rotation.y = Math.PI / 2;
+        }
+        fanTemplate.updateMatrixWorld(true);
+        const fBox1 = new THREE.Box3().setFromObject(fanTemplate);
+        const fSize1 = fBox1.getSize(new THREE.Vector3());
+        const fanScale = 0.17 / Math.max(fSize1.x || 1, fSize1.y || 1);
+        fanTemplate.scale.setScalar(fanScale);
+        fanTemplate.updateMatrixWorld(true);
+        const fBox2 = new THREE.Box3().setFromObject(fanTemplate);
+        const fc = fBox2.getCenter(new THREE.Vector3());
+
+        const mountFan = (fx: number, fy: number, fz: number, rotY: number, ringHex: string) => {
+          const holder = new THREE.Group();
+          holder.position.set(fx, fy, fz);
+          holder.rotation.y = rotY;
+          const fanClone = fanTemplate.clone(true);
+          fanClone.position.set(-fc.x, -fc.y, -fc.z);
+          holder.add(fanClone);
+          const rgbRing = new THREE.Mesh(
+            new THREE.TorusGeometry(0.068, 0.006, 8, 24),
+            new THREE.MeshBasicMaterial({ color: ringHex })
+          );
+          rgbRing.position.z = 0.016;
+          holder.add(rgbRing);
+          pcGroup.add(holder);
+        };
+        mountFan(0.01, caseFeetH + 0.56, caseD / 2 - 0.056, Math.PI, "#a78bfa");
+        mountFan(0.01, caseFeetH + 0.34, caseD / 2 - 0.056, Math.PI, "#38bdf8");
+        mountFan(0.01, caseFeetH + 0.54, -caseD / 2 + 0.042, 0, "#38bdf8");
+      },
+      undefined,
+      (err) => {
+        console.error("Failed to load pc-fan model:", err);
+      }
+    );
+
+    // Load detailed NVIDIA GeForce RTX 5070 MSI Gaming X Trio GPU GLB
+    gltfLoader.load(
+      "/models/gpu.glb",
+      (gltf) => {
+        const gpu = gltf.scene;
+        gpu.updateMatrixWorld(true);
+        const gBox0 = new THREE.Box3().setFromObject(gpu);
+        const gSize0 = gBox0.getSize(new THREE.Vector3());
+        // Orient longest axis along Z (front-to-back) and thinnest axis along Y (horizontal card)
+        if (gSize0.x >= gSize0.y && gSize0.x >= gSize0.z) {
+          gpu.rotation.y = Math.PI / 2;
+        } else if (gSize0.y >= gSize0.x && gSize0.y >= gSize0.z) {
+          gpu.rotation.x = Math.PI / 2;
+        }
+        gpu.updateMatrixWorld(true);
+        const gBox1 = new THREE.Box3().setFromObject(gpu);
+        const gSize1 = gBox1.getSize(new THREE.Vector3());
+        if (gSize1.y > gSize1.x) {
+          gpu.rotation.z = Math.PI / 2;
+          gpu.updateMatrixWorld(true);
+        }
+        const gBox2 = new THREE.Box3().setFromObject(gpu);
+        const gSize2 = gBox2.getSize(new THREE.Vector3());
+        const gpuScale = Math.min(
+          0.42 / (gSize2.z || 1),
+          0.16 / (gSize2.x || 1),
+          0.075 / (gSize2.y || 1)
+        );
+        gpu.scale.setScalar(gpuScale);
+        gpu.updateMatrixWorld(true);
+        const gBox3 = new THREE.Box3().setFromObject(gpu);
+        const gc = gBox3.getCenter(new THREE.Vector3());
+        gpu.position.x -= gc.x - 0.03;
+        gpu.position.y -= gc.y - (caseFeetH + psuShroudH + 0.17);
+        gpu.position.z -= gc.z + 0.1;
+        pcGroup.add(gpu);
+      },
+      undefined,
+      (err) => {
+        console.error("Failed to load GPU model:", err);
+      }
+    );
 
     // AeroCool VX Plus 500 PSU sticker on white PSU shroud
     const psuLabel = new THREE.Mesh(
@@ -2296,9 +2374,9 @@ export function WorkspaceScene() {
     psuLabel.position.set(caseW / 2 - 0.024, caseFeetH + psuShroudH / 2, -0.1);
     pcGroup.add(psuLabel);
 
-    // Load Gaming Chair GLB in front of the desk
+    // Load Office Chair GLB rotated 75 degrees in front of the desk
     gltfLoader.load(
-      "/models/gaming-chair.glb",
+      "/models/office-chair.glb",
       (gltf) => {
         const chair = gltf.scene;
         chair.traverse((child) => {
@@ -2311,7 +2389,7 @@ export function WorkspaceScene() {
         chair.updateMatrixWorld(true);
         const rawBox = new THREE.Box3().setFromObject(chair);
         const rawH = rawBox.getSize(new THREE.Vector3()).y || 1;
-        chair.scale.setScalar(1.88 / rawH);
+        chair.scale.setScalar(1.78 / rawH);
         chair.updateMatrixWorld(true);
         const finalBox = new THREE.Box3().setFromObject(chair);
         const c = finalBox.getCenter(new THREE.Vector3());
@@ -2320,14 +2398,14 @@ export function WorkspaceScene() {
         chair.position.y -= finalBox.min.y;
 
         const chairGroup = new THREE.Group();
-        chairGroup.position.set(0.32, 0, 0.56);
-        chairGroup.rotation.y = Math.PI - 0.35;
+        chairGroup.position.set(0.28, 0, 0.88);
+        chairGroup.rotation.y = Math.PI - THREE.MathUtils.degToRad(75);
         chairGroup.add(chair);
         scene.add(chairGroup);
       },
       undefined,
       (err) => {
-        console.error("Failed to load gaming chair model:", err);
+        console.error("Failed to load office chair model:", err);
       }
     );
 
