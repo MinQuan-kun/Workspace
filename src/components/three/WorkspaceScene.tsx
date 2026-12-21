@@ -78,6 +78,110 @@ function getUtc7TimeWeights(): {
   return { dayW: 0, aftW: 0, nightW: 1, phase: "night" };
 }
 
+function createSlattedVentTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 64;
+  canvas.height = 512;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#e2e8f0";
+  ctx.fillRect(0, 0, 64, 512);
+  ctx.fillStyle = "#1e293b";
+  for (let y = 10; y < 504; y += 10) {
+    ctx.fillRect(6, y, 52, 4);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createDustFilterTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 512;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#181c24";
+  ctx.fillRect(0, 0, 256, 512);
+  // Magnetic frame border
+  ctx.strokeStyle = "#2d3340";
+  ctx.lineWidth = 14;
+  ctx.strokeRect(7, 7, 242, 498);
+  // Perforated honeycomb dots
+  ctx.fillStyle = "#090b10";
+  for (let y = 26; y < 488; y += 12) {
+    const offset = (Math.floor(y / 12) % 2) * 6;
+    for (let x = 24 + offset; x < 234; x += 12) {
+      ctx.beginPath();
+      ctx.arc(x, y, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createTopIoTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 64;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#e2e8f0";
+  ctx.fillRect(0, 0, 512, 64);
+  ctx.strokeStyle = "#cbd5e1";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(1, 1, 510, 62);
+  // USB-A ports, audio jacks, USB 3.0 blue port, reset & power button (right)
+  ctx.fillStyle = "#1e293b";
+  ctx.fillRect(34, 22, 34, 18); // USB 2.0
+  ctx.beginPath();
+  ctx.arc(92, 31, 7, 0, Math.PI * 2);
+  ctx.arc(118, 31, 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillRect(142, 22, 34, 18); // USB 2.0
+  ctx.fillStyle = "#2563eb";
+  ctx.fillRect(216, 22, 36, 18); // USB 3.0
+  // LED dots + Reset + Power button
+  ctx.fillStyle = "#475569";
+  ctx.beginPath();
+  ctx.arc(282, 31, 4, 0, Math.PI * 2);
+  ctx.arc(298, 31, 4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#334155";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(342, 31, 11, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(416, 31, 17, 0, Math.PI * 2);
+  ctx.stroke();
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createGlassCautionTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#090b10";
+  ctx.fillRect(0, 0, 128, 128);
+  ctx.strokeStyle = "#e2e8f0";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(8, 8, 112, 112);
+  ctx.fillStyle = "#f8fafc";
+  ctx.font = "bold 14px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("CAUTION", 64, 28);
+  ctx.font = "bold 20px sans-serif";
+  ctx.fillText("1      4", 64, 56);
+  ctx.fillText("3      2", 64, 108);
+  ctx.fillRect(54, 62, 20, 26);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function createWindowFloorLightTexture(): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = 256;
@@ -1838,61 +1942,301 @@ export function WorkspaceScene() {
       }
     );
 
-    // Load Gaming PC Case GLB (recolored to Tecware Nexus M White & raised level with main monitor)
-    gltfLoader.load(
-      "/models/pc-case.glb",
-      (gltf) => {
-        const pcModel = gltf.scene;
-        pcModel.rotation.y = -Math.PI / 2;
-        pcModel.updateMatrixWorld(true);
-        const rawBox = new THREE.Box3().setFromObject(pcModel);
-        const rawHeight = rawBox.getSize(new THREE.Vector3()).y || 1;
-        // Scale so chassis roof (approx 78% of full height including rear WiFi antennas) aligns with VSP monitor top (~1.20 above desk)
-        pcModel.scale.setScalar(1.48 / rawHeight);
-        pcModel.updateMatrixWorld(true);
+    const pcGroup = new THREE.Group();
+    pcGroup.position.set(-1.44, DESK_TOP_Y, -0.72);
+    pcGroup.rotation.y = 0.16;
+    scene.add(pcGroup);
 
-        const finalBox = new THREE.Box3().setFromObject(pcModel);
-        const center = finalBox.getCenter(new THREE.Vector3());
-        pcModel.position.x -= center.x;
-        pcModel.position.z -= center.z;
-        pcModel.position.y -= finalBox.min.y;
+    // Build Tecware Nexus M White Outer Chassis + Keep RGB Interior inside behind Tempered Glass
+    const caseW = 0.48;
+    const caseH = 1.14;
+    const caseFeetH = 0.04;
+    const caseD = 0.94;
+    const caseWhiteMat = new THREE.MeshStandardMaterial({
+      color: "#f1f5f9",
+      roughness: 0.38,
+      metalness: 0.06,
+    });
+    const caseBlackMat = new THREE.MeshStandardMaterial({
+      color: "#111827",
+      roughness: 0.55,
+      metalness: 0.18,
+    });
+    const slattedVentTex = createSlattedVentTexture();
+    const dustFilterTex = createDustFilterTexture();
+    const topIoTex = createTopIoTexture();
+    const glassCautionTex = createGlassCautionTexture();
 
-        pcModel.traverse((child) => {
-          const mesh = child as THREE.Mesh;
-          if (!mesh.isMesh) return;
-          mesh.castShadow = true;
-          mesh.receiveShadow = true;
-          const mats = Array.isArray(mesh.material)
-            ? mesh.material
-            : [mesh.material];
-          for (const mat of mats) {
-            if (!mat) continue;
-            const std = mat as THREE.MeshStandardMaterial;
-            if (std.transparent && std.opacity < 0.95) continue;
-            const hasEmissive =
-              Boolean(std.emissiveMap) ||
-              (std.emissive && std.emissive.getHex() !== 0x000000);
-            std.roughnessMap = null;
-            std.metalnessMap = null;
-            std.roughness = 0.56;
-            std.metalness = 0.06;
-            std.envMapIntensity = 0.22;
-            // Recolor non-emissive exterior chassis to clean Tecware Nexus M white
-            if (!hasEmissive) {
-              std.map = null;
-              std.color.setHex(0xeef2f6);
-            }
-            std.needsUpdate = true;
-          }
-        });
+    // 4 rubber feet
+    const footGeo = new THREE.CylinderGeometry(0.03, 0.034, caseFeetH, 12);
+    [
+      [-caseW * 0.36, -caseD * 0.38],
+      [caseW * 0.36, -caseD * 0.38],
+      [-caseW * 0.36, caseD * 0.38],
+      [caseW * 0.36, caseD * 0.38],
+    ].forEach(([fx, fz]) => {
+      const foot = new THREE.Mesh(footGeo, caseBlackMat);
+      foot.position.set(fx, caseFeetH / 2, fz);
+      foot.castShadow = true;
+      pcGroup.add(foot);
+    });
 
-        pcGroup.add(pcModel);
-      },
-      undefined,
-      (err) => {
-        console.error("Failed to load PC case model:", err);
-      }
+    // Clean solid white front panel (Tecware Nexus M style)
+    const frontPanel = new THREE.Mesh(
+      new THREE.BoxGeometry(caseW, caseH, 0.036),
+      caseWhiteMat
     );
+    frontPanel.position.set(0, caseFeetH + caseH / 2, caseD / 2 - 0.018);
+    frontPanel.castShadow = true;
+    frontPanel.receiveShadow = true;
+    pcGroup.add(frontPanel);
+
+    // Side slatted intake vents on left & right edges of front bezel
+    const ventMat = new THREE.MeshStandardMaterial({
+      map: slattedVentTex,
+      roughness: 0.6,
+      metalness: 0.1,
+    });
+    [-1, 1].forEach((side) => {
+      const ventStrip = new THREE.Mesh(
+        new THREE.BoxGeometry(0.012, caseH - 0.02, 0.056),
+        ventMat
+      );
+      ventStrip.position.set(
+        side * (caseW / 2 - 0.002),
+        caseFeetH + caseH / 2,
+        caseD / 2 - 0.048
+      );
+      pcGroup.add(ventStrip);
+    });
+
+    // Top white panel + flush black magnetic dust filter + front-top I/O bar
+    const topPanel = new THREE.Mesh(
+      new THREE.BoxGeometry(caseW, 0.028, caseD),
+      caseWhiteMat
+    );
+    topPanel.position.set(0, caseFeetH + caseH - 0.014, 0);
+    topPanel.castShadow = true;
+    topPanel.receiveShadow = true;
+    pcGroup.add(topPanel);
+
+    const topFilterPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(caseW * 0.64, caseD * 0.56),
+      new THREE.MeshStandardMaterial({
+        map: dustFilterTex,
+        roughness: 0.85,
+        metalness: 0.1,
+      })
+    );
+    topFilterPlane.rotation.x = -Math.PI / 2;
+    topFilterPlane.position.set(0, caseFeetH + caseH + 0.001, -caseD * 0.05);
+    pcGroup.add(topFilterPlane);
+
+    const topIoPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(caseW * 0.94, 0.072),
+      new THREE.MeshStandardMaterial({
+        map: topIoTex,
+        roughness: 0.5,
+        metalness: 0.15,
+      })
+    );
+    topIoPlane.rotation.x = -Math.PI / 2;
+    topIoPlane.position.set(0, caseFeetH + caseH + 0.001, caseD / 2 - 0.044);
+    pcGroup.add(topIoPlane);
+
+    // Bottom floor, PSU shroud (white), left solid white panel, and dark rear panel
+    const bottomPanel = new THREE.Mesh(
+      new THREE.BoxGeometry(caseW, 0.024, caseD),
+      caseWhiteMat
+    );
+    bottomPanel.position.set(0, caseFeetH + 0.012, 0);
+    pcGroup.add(bottomPanel);
+
+    const psuShroud = new THREE.Mesh(
+      new THREE.BoxGeometry(caseW - 0.04, 0.24, caseD - 0.08),
+      caseWhiteMat
+    );
+    psuShroud.position.set(-0.01, caseFeetH + 0.13, -0.02);
+    pcGroup.add(psuShroud);
+
+    const leftSidePanel = new THREE.Mesh(
+      new THREE.BoxGeometry(0.024, caseH, caseD),
+      caseWhiteMat
+    );
+    leftSidePanel.position.set(-caseW / 2 + 0.012, caseFeetH + caseH / 2, 0);
+    leftSidePanel.castShadow = true;
+    leftSidePanel.receiveShadow = true;
+    pcGroup.add(leftSidePanel);
+
+    const rearPanel = new THREE.Mesh(
+      new THREE.BoxGeometry(caseW - 0.02, caseH - 0.02, 0.024),
+      caseBlackMat
+    );
+    rearPanel.position.set(0, caseFeetH + caseH / 2, -caseD / 2 + 0.012);
+    rearPanel.castShadow = true;
+    pcGroup.add(rearPanel);
+
+    // Right-side Tempered Glass Panel (+X facing monitor/camera) with black bezel & 4 thumbscrews
+    const glassX = caseW / 2 - 0.004;
+    const glassPanel = new THREE.Mesh(
+      new THREE.PlaneGeometry(caseD - 0.08, caseH - 0.08),
+      new THREE.MeshStandardMaterial({
+        color: "#cbd5e1",
+        transparent: true,
+        opacity: 0.22,
+        roughness: 0.08,
+        metalness: 0.25,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      })
+    );
+    glassPanel.rotation.y = Math.PI / 2;
+    glassPanel.position.set(glassX, caseFeetH + caseH / 2, 0);
+    pcGroup.add(glassPanel);
+
+    // Black tempered glass border strips
+    const borderThick = 0.048;
+    const topGlassBorder = new THREE.Mesh(
+      new THREE.BoxGeometry(0.01, borderThick, caseD - 0.01),
+      caseBlackMat
+    );
+    topGlassBorder.position.set(glassX, caseFeetH + caseH - borderThick / 2 - 0.005, 0);
+    pcGroup.add(topGlassBorder);
+
+    const botGlassBorder = new THREE.Mesh(
+      new THREE.BoxGeometry(0.01, borderThick, caseD - 0.01),
+      caseBlackMat
+    );
+    botGlassBorder.position.set(glassX, caseFeetH + borderThick / 2 + 0.005, 0);
+    pcGroup.add(botGlassBorder);
+
+    const frontGlassBorder = new THREE.Mesh(
+      new THREE.BoxGeometry(0.01, caseH - 0.01, borderThick),
+      caseBlackMat
+    );
+    frontGlassBorder.position.set(glassX, caseFeetH + caseH / 2, caseD / 2 - borderThick / 2 - 0.005);
+    pcGroup.add(frontGlassBorder);
+
+    const backGlassBorder = new THREE.Mesh(
+      new THREE.BoxGeometry(0.01, caseH - 0.01, borderThick),
+      caseBlackMat
+    );
+    backGlassBorder.position.set(glassX, caseFeetH + caseH / 2, -caseD / 2 + borderThick / 2 + 0.005);
+    pcGroup.add(backGlassBorder);
+
+    // 4 black thumbscrews + small caution sticker on tempered glass
+    const screwGeo = new THREE.CylinderGeometry(0.012, 0.012, 0.016, 10);
+    [
+      [caseFeetH + 0.048, -caseD / 2 + 0.048],
+      [caseFeetH + 0.048, caseD / 2 - 0.048],
+      [caseFeetH + caseH - 0.048, -caseD / 2 + 0.048],
+      [caseFeetH + caseH - 0.048, caseD / 2 - 0.048],
+    ].forEach(([sy, sz]) => {
+      const screw = new THREE.Mesh(screwGeo, caseBlackMat);
+      screw.rotation.z = Math.PI / 2;
+      screw.position.set(glassX + 0.005, sy, sz);
+      pcGroup.add(screw);
+    });
+
+    const cautionSticker = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.11, 0.11),
+      new THREE.MeshBasicMaterial({ map: glassCautionTex })
+    );
+    cautionSticker.rotation.y = Math.PI / 2;
+    cautionSticker.position.set(glassX + 0.006, caseFeetH + caseH - 0.13, -caseD / 2 + 0.12);
+    pcGroup.add(cautionSticker);
+
+    // Real PC Interior inside the Tecware Nexus M White cavity (Motherboard, CPU RGB cooler, GPU, RAM, RGB fans)
+    const moboTray = new THREE.Mesh(
+      new THREE.BoxGeometry(0.018, caseH - 0.30, caseD - 0.08),
+      caseWhiteMat
+    );
+    moboTray.position.set(-0.08, caseFeetH + 0.24 + (caseH - 0.30) / 2, 0);
+    pcGroup.add(moboTray);
+
+    const moboMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.024, 0.56, 0.46),
+      new THREE.MeshStandardMaterial({ color: "#181c24", roughness: 0.6, metalness: 0.25 })
+    );
+    moboMesh.position.set(-0.06, caseFeetH + 0.66, -0.14);
+    pcGroup.add(moboMesh);
+
+    // RAM sticks (red HyperX style + dark stick)
+    [0.01, 0.035].forEach((rz, idx) => {
+      const ram = new THREE.Mesh(
+        new THREE.BoxGeometry(0.034, 0.16, 0.012),
+        new THREE.MeshStandardMaterial({
+          color: idx === 0 ? "#dc2626" : "#334155",
+          roughness: 0.4,
+          metalness: 0.3,
+        })
+      );
+      ram.position.set(-0.035, caseFeetH + 0.72, -0.02 + rz);
+      pcGroup.add(ram);
+    });
+
+    // CPU Cooler with glowing RGB ring
+    const cpuHub = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.075, 0.075, 0.045, 18),
+      caseBlackMat
+    );
+    cpuHub.rotation.z = Math.PI / 2;
+    cpuHub.position.set(-0.025, caseFeetH + 0.73, -0.15);
+    pcGroup.add(cpuHub);
+
+    const cpuRgbRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.068, 0.01, 10, 24),
+      new THREE.MeshBasicMaterial({ color: "#38bdf8" })
+    );
+    cpuRgbRing.rotation.y = Math.PI / 2;
+    cpuRgbRing.position.set(0.0, caseFeetH + 0.73, -0.15);
+    pcGroup.add(cpuRgbRing);
+
+    // GPU with subtle RGB side accent
+    const gpuBody = new THREE.Mesh(
+      new THREE.BoxGeometry(0.14, 0.052, 0.44),
+      new THREE.MeshStandardMaterial({ color: "#1e293b", roughness: 0.45, metalness: 0.35 })
+    );
+    gpuBody.position.set(0.02, caseFeetH + 0.46, -0.11);
+    pcGroup.add(gpuBody);
+
+    const gpuRgbStrip = new THREE.Mesh(
+      new THREE.BoxGeometry(0.01, 0.012, 0.28),
+      new THREE.MeshBasicMaterial({ color: "#a78bfa" })
+    );
+    gpuRgbStrip.position.set(0.092, caseFeetH + 0.47, -0.11);
+    pcGroup.add(gpuRgbStrip);
+
+    // 2 Inner Front RGB Fans + 1 Rear Exhaust Fan
+    const addRgbFan = (fx: number, fy: number, fz: number, rotY: number, ringHex: string) => {
+      const fanGroup = new THREE.Group();
+      fanGroup.position.set(fx, fy, fz);
+      fanGroup.rotation.y = rotY;
+      const housing = new THREE.Mesh(
+        new THREE.BoxGeometry(0.24, 0.24, 0.036),
+        caseBlackMat
+      );
+      fanGroup.add(housing);
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(0.095, 0.014, 10, 24),
+        new THREE.MeshBasicMaterial({ color: ringHex })
+      );
+      ring.position.z = 0.02;
+      fanGroup.add(ring);
+      pcGroup.add(fanGroup);
+    };
+    addRgbFan(0.02, caseFeetH + 0.80, caseD / 2 - 0.065, Math.PI, "#a78bfa");
+    addRgbFan(0.02, caseFeetH + 0.48, caseD / 2 - 0.065, Math.PI, "#38bdf8");
+    addRgbFan(0.02, caseFeetH + 0.78, -caseD / 2 + 0.048, 0, "#38bdf8");
+
+    // PSU sticker on white PSU shroud
+    const psuLabel = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.28, 0.12),
+      new THREE.MeshBasicMaterial({ color: "#1e293b" })
+    );
+    psuLabel.rotation.y = Math.PI / 2;
+    psuLabel.position.set(caseW / 2 - 0.029, caseFeetH + 0.13, -0.14);
+    pcGroup.add(psuLabel);
 
     // Load A4Tech Bloody V7 Gaming Mouse GLB
     gltfLoader.load(
@@ -2088,12 +2432,6 @@ export function WorkspaceScene() {
         console.error("Failed to load Nitro V15 model:", err);
       }
     );
-
-    // CYBERPUNK PC CASE ON THE LEFT (closer to back wall & monitor)
-    const pcGroup = new THREE.Group();
-    pcGroup.position.set(-1.44, DESK_TOP_Y, -0.72);
-    pcGroup.rotation.y = 0.16;
-    scene.add(pcGroup);
 
     // Standee image / animated GIF (hỗ trợ .jpg, .png, hoặc .gif)
     const STANDEE_IMAGE_URL = "/images/character/mascot.gif";
@@ -2730,6 +3068,10 @@ export function WorkspaceScene() {
       );
       standeeMat.dispose();
       sunFloorTex.dispose();
+      slattedVentTex.dispose();
+      dustFilterTex.dispose();
+      topIoTex.dispose();
+      glassCautionTex.dispose();
       sunbeamMat.dispose();
       sunFloorMat.dispose();
       webglRenderer.dispose();
