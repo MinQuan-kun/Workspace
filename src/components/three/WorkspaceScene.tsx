@@ -286,6 +286,7 @@ function createWallPlasterTexture(): THREE.CanvasTexture {
 export function WorkspaceScene() {
   const locale = (useLocale() === "vi" ? "vi" : "en") as "en" | "vi";
   const mountRef = useRef<HTMLDivElement | null>(null);
+  const outerBgRef = useRef<HTMLDivElement | null>(null);
 
   const [cameraMode, setCameraMode] = useState<CameraMode>("room");
   const [wallLightOn, setWallLightOn] = useState(true);
@@ -457,7 +458,7 @@ export function WorkspaceScene() {
     setLoadingProgress(20);
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2("#0b0c14", 0.022);
+    scene.fog = new THREE.FogExp2("#131c31", 0.012);
 
     const isMobile = width < 768;
     const aspect = width / Math.max(1, height);
@@ -2405,9 +2406,20 @@ export function WorkspaceScene() {
     const nightSkyCol = new THREE.Color("#0b1120");
     const dayBeamCol = new THREE.Color("#fef08a");
     const aftBeamCol = new THREE.Color("#fdba74");
-    const dayFogCol = new THREE.Color("#111827");
-    const aftFogCol = new THREE.Color("#1f1621");
-    const nightFogCol = new THREE.Color("#0b0c14");
+    const dayFogCol = new THREE.Color("#7dd3fc");
+    const aftFogCol = new THREE.Color("#c2410c");
+    const nightFogCol = new THREE.Color("#131c31");
+    const dayOuterTop = new THREE.Color("#3b82f6");
+    const aftOuterTop = new THREE.Color("#7c2d12");
+    const nightOuterTop = new THREE.Color("#0f172a");
+    const dayOuterBot = new THREE.Color("#bae6fd");
+    const aftOuterBot = new THREE.Color("#fb923c");
+    const nightOuterBot = new THREE.Color("#1e1b4b");
+    const curOuterTop = new THREE.Color("#0f172a");
+    const curOuterBot = new THREE.Color("#1e1b4b");
+    const tmpOuterTop = new THREE.Color();
+    const tmpOuterBot = new THREE.Color();
+    let lastOuterBgCss = "";
 
     const animate = () => {
       if (document.hidden) {
@@ -2462,6 +2474,8 @@ export function WorkspaceScene() {
       blend3(tmpWinColor, dayWinCol, aftWinCol, nightWinCol);
       blend3(tmpSkyColor, daySkyCol, aftSkyCol, nightSkyCol);
       blend3(tmpFogColor, dayFogCol, aftFogCol, nightFogCol);
+      blend3(tmpOuterTop, dayOuterTop, aftOuterTop, nightOuterTop);
+      blend3(tmpOuterBot, dayOuterBot, aftOuterBot, nightOuterBot);
 
       const sunWeight = dayW + aftW;
       if (sunWeight > 0.001) {
@@ -2497,6 +2511,15 @@ export function WorkspaceScene() {
       points.visible = nightW > 0.05;
       if (scene.fog instanceof THREE.FogExp2) {
         scene.fog.color.lerp(tmpFogColor, lerpRate);
+      }
+      curOuterTop.lerp(tmpOuterTop, lerpRate);
+      curOuterBot.lerp(tmpOuterBot, lerpRate);
+      if (outerBgRef.current) {
+        const nextBg = `linear-gradient(180deg, #${curOuterTop.getHexString()} 0%, #${curOuterBot.getHexString()} 100%)`;
+        if (nextBg !== lastOuterBgCss) {
+          lastOuterBgCss = nextBg;
+          outerBgRef.current.style.background = nextBg;
+        }
       }
 
       if (Math.abs(curtainOpenCurrent - curtainOpenTarget) > 0.001) {
@@ -2754,13 +2777,16 @@ export function WorkspaceScene() {
 
   return (
     <div
-      className={`relative w-screen h-screen overflow-hidden transition-colors duration-1000 ${
-        activePhase === "day"
-          ? "bg-[#111827]"
-          : activePhase === "afternoon"
-            ? "bg-[#1f1621]"
-            : "bg-[#0b0c14]"
-      }`}
+      ref={outerBgRef}
+      style={{
+        background:
+          activePhase === "day"
+            ? "linear-gradient(180deg, #3b82f6 0%, #bae6fd 100%)"
+            : activePhase === "afternoon"
+              ? "linear-gradient(180deg, #7c2d12 0%, #fb923c 100%)"
+              : "linear-gradient(180deg, #0f172a 0%, #1e1b4b 100%)",
+      }}
+      className="relative w-screen h-screen overflow-hidden"
     >
       <Loading3DScreen
         progress={loadingProgress}
