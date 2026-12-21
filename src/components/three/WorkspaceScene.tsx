@@ -139,6 +139,45 @@ function createMarbleFloorTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+function createWoodDeskTexture(): THREE.CanvasTexture {
+  const w = 512;
+  const h = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d")!;
+
+  const baseGrad = ctx.createLinearGradient(0, 0, 0, h);
+  baseGrad.addColorStop(0, "#b88450");
+  baseGrad.addColorStop(0.5, "#a87442");
+  baseGrad.addColorStop(1, "#986536");
+  ctx.fillStyle = baseGrad;
+  ctx.fillRect(0, 0, w, h);
+
+  // Subtle wood grain fibers
+  for (let i = 0; i < 140; i++) {
+    const y = (i / 140) * h;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    for (let x = 0; x <= w; x += 32) {
+      const wave = Math.sin(x * 0.02 + i * 0.45) * 2.2;
+      ctx.lineTo(x, y + wave);
+    }
+    ctx.strokeStyle =
+      i % 3 === 0 ? "rgba(74, 42, 18, 0.18)" : "rgba(235, 192, 138, 0.14)";
+    ctx.lineWidth = (i % 4) * 0.5 + 0.6;
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 1);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
 export function WorkspaceScene() {
   const locale = (useLocale() === "vi" ? "vi" : "en") as "en" | "vi";
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -301,23 +340,26 @@ export function WorkspaceScene() {
       0.1,
       60
     );
+    const DESK_Y_OFFSET = 0.22;
+    const DESK_TOP_Y = 0.802 + DESK_Y_OFFSET;
+
     const roomCamPos = isMobile
       ? new THREE.Vector3(1.15, 2.85, 5.85)
       : new THREE.Vector3(1.45, 2.55, 4.85);
-    const roomTarget = new THREE.Vector3(-0.05, 1.15, 0.25);
+    const roomTarget = new THREE.Vector3(-0.05, 1.15 + DESK_Y_OFFSET * 0.5, 0.25);
     const mobileMonitorZ = Math.min(
       2.75,
       Math.max(
         1.65,
         (0.95 / (Math.tan(THREE.MathUtils.degToRad(26)) * Math.max(0.45, aspect))) *
-          0.72 -
-          0.82
+        0.72 -
+        0.82
       )
     );
     const monitorCamPos = isMobile
-      ? new THREE.Vector3(0, 1.52, mobileMonitorZ)
-      : new THREE.Vector3(0, 1.52, 0.85);
-    const monitorTarget = new THREE.Vector3(0, 1.52, -0.78);
+      ? new THREE.Vector3(0, 1.52 + DESK_Y_OFFSET, mobileMonitorZ)
+      : new THREE.Vector3(0, 1.52 + DESK_Y_OFFSET, 0.85);
+    const monitorTarget = new THREE.Vector3(0, 1.52 + DESK_Y_OFFSET, -0.78);
 
     camera.position.copy(roomCamPos);
 
@@ -393,7 +435,7 @@ export function WorkspaceScene() {
     scene.add(keyLight);
 
     const pcInternalLight = new THREE.PointLight("#a78bfa", 2.8, 3.2);
-    pcInternalLight.position.set(-1.72, 1.15, -0.2);
+    pcInternalLight.position.set(-1.72, 1.15 + DESK_Y_OFFSET, -0.2);
     scene.add(pcInternalLight);
 
     setLoadingProgress(50);
@@ -433,7 +475,7 @@ export function WorkspaceScene() {
     scene.add(floor);
 
     const wallMat = new THREE.MeshStandardMaterial({
-      color: "#80c9ef",
+      color: "#5b8494",
       roughness: 0.85,
       metalness: 0.02,
       side: THREE.DoubleSide,
@@ -515,51 +557,60 @@ export function WorkspaceScene() {
     };
 
     const feltTex = createFeltDeskmatTexture();
+    const woodDeskTex = createWoodDeskTexture();
     const vspBadgeTex = createVspBadgeTexture();
 
-    // CLEAN MODERN GAMING DESK (3.80 x 1.58, trimmed right side, flush to corner walls)
+    // CLEAN MODERN WOODEN GAMING DESK (3.80 x 1.58, raised by DESK_Y_OFFSET)
     const deskGroup = new THREE.Group();
     scene.add(deskGroup);
 
     const textureLoader = new THREE.TextureLoader(loadingManager);
 
+    const woodTopMat = new THREE.MeshStandardMaterial({
+      map: woodDeskTex,
+      roughness: 0.52,
+      metalness: 0.04,
+    });
+    const woodLegMat = new THREE.MeshStandardMaterial({
+      map: woodDeskTex,
+      color: "#c89b6e",
+      roughness: 0.58,
+      metalness: 0.04,
+    });
+
     const cleanTabletop = new THREE.Mesh(
       new THREE.BoxGeometry(3.8, 0.06, 1.58),
-      new THREE.MeshStandardMaterial({
-        color: "#181a24",
-        roughness: 0.62,
-        metalness: 0.18,
-      })
+      woodTopMat
     );
-    cleanTabletop.position.set(0.1, 0.77, -0.6);
+    cleanTabletop.position.set(0.1, 0.77 + DESK_Y_OFFSET, -0.6);
     cleanTabletop.castShadow = true;
     cleanTabletop.receiveShadow = true;
     deskGroup.add(cleanTabletop);
 
-    // Clean matte steel desk legs & frame (no glitchy baked textures or hanging bars)
-    const legGeo = new THREE.BoxGeometry(0.07, 0.74, 1.38);
-    const deskLegL = new THREE.Mesh(legGeo, darkMetalMat);
-    deskLegL.position.set(-1.68, 0.37, -0.6);
+    const legHeight = 0.74 + DESK_Y_OFFSET;
+    const legGeo = new THREE.BoxGeometry(0.07, legHeight, 1.38);
+    const deskLegL = new THREE.Mesh(legGeo, woodLegMat);
+    deskLegL.position.set(-1.68, legHeight / 2, -0.6);
     deskLegL.castShadow = true;
     deskGroup.add(deskLegL);
 
-    const deskLegR = new THREE.Mesh(legGeo, darkMetalMat);
-    deskLegR.position.set(1.88, 0.37, -0.6);
+    const deskLegR = new THREE.Mesh(legGeo, woodLegMat);
+    deskLegR.position.set(1.88, legHeight / 2, -0.6);
     deskLegR.castShadow = true;
     deskGroup.add(deskLegR);
 
     const crossBeam = new THREE.Mesh(
       new THREE.BoxGeometry(3.52, 0.06, 0.05),
-      darkMetalMat
+      woodLegMat
     );
-    crossBeam.position.set(0.1, 0.71, -1.18);
+    crossBeam.position.set(0.1, 0.71 + DESK_Y_OFFSET, -1.18);
     deskGroup.add(crossBeam);
 
     const rgbStrip = new THREE.Mesh(
       new THREE.BoxGeometry(3.76, 0.024, 0.03),
       accentBasicMat
     );
-    rgbStrip.position.set(0.1, 0.77, -1.39);
+    rgbStrip.position.set(0.1, 0.77 + DESK_Y_OFFSET, -1.39);
     scene.add(rgbStrip);
 
     // Deskmat centered in front of VSP monitor
@@ -572,34 +623,34 @@ export function WorkspaceScene() {
         metalness: 0.04,
       })
     );
-    deskMatMesh.position.set(0.12, 0.804, -0.27);
+    deskMatMesh.position.set(0.12, DESK_TOP_Y + 0.002, -0.27);
     deskMatMesh.receiveShadow = true;
     scene.add(deskMatMesh);
 
     // RAZER HUNTSMAN MINI 60% KEYBOARD (centered in front of VSP monitor)
     const kbGroup = new THREE.Group();
-    kbGroup.position.set(-0.04, 0.81, -0.29);
+    kbGroup.position.set(-0.04, DESK_TOP_Y + 0.008, -0.29);
     scene.add(kbGroup);
 
     // A4TECH BLOODY V7 GAMING MOUSE (centered beside keyboard on deskmat)
     const mouseGroup = new THREE.Group();
-    mouseGroup.position.set(0.68, 0.81, -0.25);
+    mouseGroup.position.set(0.68, DESK_TOP_Y + 0.008, -0.25);
     scene.add(mouseGroup);
 
     // Under-Monitor Items: Dual Speakers + Live Digital Clock
     const speakerLeftGroup = new THREE.Group();
-    speakerLeftGroup.position.set(-0.76, 0.802, -0.72);
+    speakerLeftGroup.position.set(-0.76, DESK_TOP_Y, -0.72);
     speakerLeftGroup.rotation.y = 0.22;
     scene.add(speakerLeftGroup);
 
     const speakerRightGroup = new THREE.Group();
-    speakerRightGroup.position.set(0.64, 0.802, -0.72);
+    speakerRightGroup.position.set(0.64, DESK_TOP_Y, -0.72);
     speakerRightGroup.rotation.y = -0.22;
     scene.add(speakerRightGroup);
 
     // 3D Alarm Clock (Real glTF Model + Live Local Time Display)
     const alarmClockGroup = new THREE.Group();
-    alarmClockGroup.position.set(0.86, 0.802, -0.68);
+    alarmClockGroup.position.set(0.86, DESK_TOP_Y, -0.68);
     alarmClockGroup.rotation.y = -0.14;
     scene.add(alarmClockGroup);
 
@@ -616,11 +667,11 @@ export function WorkspaceScene() {
 
     // MAIN MONITOR: VSP G2718Q1 (27" 2K QHD 3-Side Frameless + Iiyama 3D Stand)
     const monitorGroup = new THREE.Group();
-    monitorGroup.position.set(0, 1.52, -0.82);
+    monitorGroup.position.set(0, 1.52 + DESK_Y_OFFSET, -0.82);
     scene.add(monitorGroup);
 
     const monitorStandGroup = new THREE.Group();
-    monitorStandGroup.position.set(0, 0.802, -0.97);
+    monitorStandGroup.position.set(0, DESK_TOP_Y, -0.97);
     scene.add(monitorStandGroup);
 
     const bezelMat = new THREE.MeshStandardMaterial({
@@ -897,7 +948,7 @@ export function WorkspaceScene() {
 
     // GAMING LAPTOP ON THE RIGHT (Real Acer Nitro V15 3D Model via GLTFLoader)
     const laptopGroup = new THREE.Group();
-    laptopGroup.position.set(1.48, 0.802, -0.44);
+    laptopGroup.position.set(1.48, DESK_TOP_Y, -0.44);
     laptopGroup.rotation.y = -0.38;
     scene.add(laptopGroup);
 
@@ -1324,11 +1375,11 @@ export function WorkspaceScene() {
         };
 
         // Snowman on left desk near Miku & PC, Stocking on bookshelf
-        placeProp("WBA_Decoration_SnowmanOrnament", 0.17, [-1.34, 0.802, -0.02], 0.35);
+        placeProp("WBA_Decoration_SnowmanOrnament", 0.17, [-1.34, DESK_TOP_Y, -0.02], 0.35);
         placeProp("WBA_Decoration_StockingCandyCane", 0.2, [-2.12, 1.565, -0.78], 0.22);
 
         // Santa on desk near LED clock & Star Topper on top of bookshelf
-        placeProp("WBA_Decoration_SantaOrnament", 0.17, [1.02, 0.802, -0.52], -0.25);
+        placeProp("WBA_Decoration_SantaOrnament", 0.17, [1.02, DESK_TOP_Y, -0.52], -0.25);
         placeProp("WBA_Decoration_StarTopper", 0.22, [-2.35, 2.04, -0.92], 0.22);
       },
       undefined,
@@ -1618,7 +1669,7 @@ export function WorkspaceScene() {
 
     // CYBERPUNK PC CASE ON THE LEFT (closer to back wall & monitor)
     const pcGroup = new THREE.Group();
-    pcGroup.position.set(-1.38, 0.802, -0.72);
+    pcGroup.position.set(-1.38, DESK_TOP_Y, -0.72);
     pcGroup.rotation.y = 0.16;
     scene.add(pcGroup);
 
@@ -1640,7 +1691,7 @@ export function WorkspaceScene() {
     let standeeGifIdx = -1;
 
     const mikuGroup = new THREE.Group();
-    mikuGroup.position.set(-1.02, 0.81, -0.74);
+    mikuGroup.position.set(-1.02, DESK_TOP_Y + 0.008, -0.74);
     mikuGroup.rotation.y = 0.25;
     scene.add(mikuGroup);
 
@@ -1955,32 +2006,32 @@ export function WorkspaceScene() {
         const now = new Date();
 
         if (alarmClockCtx) {
-            const hrs24 = now.getHours();
-            const ampm = hrs24 >= 12 ? "PM" : "AM";
-            const hrs12 = String(hrs24 % 12 || 12).padStart(2, "0");
-            const mins = String(now.getMinutes()).padStart(2, "0");
-            const colon = now.getSeconds() % 2 === 0 ? ":" : " ";
+          const hrs24 = now.getHours();
+          const ampm = hrs24 >= 12 ? "PM" : "AM";
+          const hrs12 = String(hrs24 % 12 || 12).padStart(2, "0");
+          const mins = String(now.getMinutes()).padStart(2, "0");
+          const colon = now.getSeconds() % 2 === 0 ? ":" : " ";
 
-            alarmClockCtx.fillStyle = "#04060b";
-            alarmClockCtx.fillRect(0, 0, 512, 512);
+          alarmClockCtx.fillStyle = "#04060b";
+          alarmClockCtx.fillRect(0, 0, 512, 512);
 
-            alarmClockCtx.fillStyle = "#e0f2fe";
-            alarmClockCtx.font = "bold 104px monospace";
-            alarmClockCtx.textAlign = "center";
-            alarmClockCtx.textBaseline = "middle";
-            alarmClockCtx.fillText(`${hrs12}${colon}${mins}`, 246, 260);
+          alarmClockCtx.fillStyle = "#e0f2fe";
+          alarmClockCtx.font = "bold 104px monospace";
+          alarmClockCtx.textAlign = "center";
+          alarmClockCtx.textBaseline = "middle";
+          alarmClockCtx.fillText(`${hrs12}${colon}${mins}`, 246, 260);
 
-            alarmClockCtx.font = "bold 26px monospace";
-            alarmClockCtx.textAlign = "left";
-            alarmClockCtx.fillStyle = "#7dd3fc";
-            alarmClockCtx.fillText(ampm, 405, 224);
+          alarmClockCtx.font = "bold 26px monospace";
+          alarmClockCtx.textAlign = "left";
+          alarmClockCtx.fillStyle = "#7dd3fc";
+          alarmClockCtx.fillText(ampm, 405, 224);
 
-            alarmClockTex.needsUpdate = true;
-            if (alarmClockMat) {
-              alarmClockMat.needsUpdate = true;
-            }
+          alarmClockTex.needsUpdate = true;
+          if (alarmClockMat) {
+            alarmClockMat.needsUpdate = true;
           }
         }
+      }
 
       if (standeeFrameMeshes.length > 1) {
         const nextIdx =
@@ -2109,6 +2160,7 @@ export function WorkspaceScene() {
       pmremGenerator.dispose();
       envTexture.dispose();
       feltTex.dispose();
+      woodDeskTex.dispose();
       marbleFloorTex.dispose();
       vspBadgeTex.dispose();
       alarmClockTex.dispose();
@@ -2232,7 +2284,7 @@ export function WorkspaceScene() {
               isFocused={true}
               mobileMode={true}
               rigConfig={rigConfig}
-              onFocusMonitor={() => {}}
+              onFocusMonitor={() => { }}
               onToggleLocale={() => {
                 const nextLocale = locale === "en" ? "vi" : "en";
                 window.location.href = `/${nextLocale}/3d`;
@@ -2249,49 +2301,48 @@ export function WorkspaceScene() {
           className={`pointer-events-none fixed top-0 inset-x-0 z-30 p-4 sm:p-6 flex items-center gap-3 ${cameraMode === "room" ? "justify-end" : "justify-start"
             }`}
         >
-        <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-2">
-          {cameraMode !== "room" && (
-            <button
-              type="button"
-              onClick={() => {
-                lastHoverExitRef.current = Date.now();
-                hasEnteredMonitorRef.current = false;
-                setCameraMode("room");
-              }}
-              className="inline-flex items-center gap-1.5 rounded-full glass-panel hover:border-lavender/45 px-3.5 py-2 font-mono text-xs text-light cursor-pointer"
-            >
-              <ArrowLeft className="h-3.5 w-3.5 text-spectral" />
-              <span>{locale === "vi" ? "Thoát màn hình" : "Exit Screen"}</span>
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => updateRig({ soundEnabled: !rigConfig.soundEnabled })}
-            title="Toggle Sound SFX"
-            className="h-9 w-9 rounded-full glass-panel hover:border-lavender/45 flex items-center justify-center text-light cursor-pointer"
-          >
-            {rigConfig.soundEnabled ? (
-              <Volume2 className="h-4 w-4 text-spectral" />
-            ) : (
-              <VolumeX className="h-4 w-4 text-muted" />
+          <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-2">
+            {cameraMode !== "room" && (
+              <button
+                type="button"
+                onClick={() => {
+                  lastHoverExitRef.current = Date.now();
+                  hasEnteredMonitorRef.current = false;
+                  setCameraMode("room");
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full glass-panel hover:border-lavender/45 px-3.5 py-2 font-mono text-xs text-light cursor-pointer"
+              >
+                <ArrowLeft className="h-3.5 w-3.5 text-spectral" />
+                <span>{locale === "vi" ? "Thoát màn hình" : "Exit Screen"}</span>
+              </button>
             )}
-          </button>
-
-          {IS_DEV_MODE && (
             <button
               type="button"
-              onClick={() => setDevOpen((p) => !p)}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 font-mono text-xs uppercase tracking-wider transition-all cursor-pointer ${
-                devOpen
+              onClick={() => updateRig({ soundEnabled: !rigConfig.soundEnabled })}
+              title="Toggle Sound SFX"
+              className="h-9 w-9 rounded-full glass-panel hover:border-lavender/45 flex items-center justify-center text-light cursor-pointer"
+            >
+              {rigConfig.soundEnabled ? (
+                <Volume2 className="h-4 w-4 text-spectral" />
+              ) : (
+                <VolumeX className="h-4 w-4 text-muted" />
+              )}
+            </button>
+
+            {IS_DEV_MODE && (
+              <button
+                type="button"
+                onClick={() => setDevOpen((p) => !p)}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 font-mono text-xs uppercase tracking-wider transition-all cursor-pointer ${devOpen
                   ? "bg-spectral/25 text-spectral border border-spectral/50"
                   : "glass-panel text-light hover:border-lavender/45"
-              }`}
-            >
-              <Sliders className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Dev Studio</span>
-            </button>
-          )}
-        </div>
+                  }`}
+              >
+                <Sliders className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Dev Studio</span>
+              </button>
+            )}
+          </div>
         </div>
       )}
 
