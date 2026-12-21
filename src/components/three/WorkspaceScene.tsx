@@ -218,15 +218,6 @@ export function WorkspaceScene() {
   }, [rigConfig]);
 
   useEffect(() => {
-    const syncViewport = () => {
-      setIsMobileView(window.innerWidth < 768);
-    };
-    syncViewport();
-    window.addEventListener("resize", syncViewport);
-    return () => window.removeEventListener("resize", syncViewport);
-  }, []);
-
-  useEffect(() => {
     const container = mountRef.current;
     if (!container) return;
 
@@ -236,20 +227,20 @@ export function WorkspaceScene() {
     setLoadingProgress(20);
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2("#0b0c14", 0.045);
+    scene.fog = new THREE.FogExp2("#0b0c14", 0.022);
 
     const isMobile = width < 768;
     const aspect = width / Math.max(1, height);
     const camera = new THREE.PerspectiveCamera(
-      isMobile ? 52 : 40,
+      isMobile ? 52 : 42,
       aspect,
       0.1,
-      50
+      60
     );
     const roomCamPos = isMobile
-      ? new THREE.Vector3(0.1, 1.85, 4.75)
-      : new THREE.Vector3(0.18, 1.72, 3.35);
-    const roomTarget = new THREE.Vector3(0.12, 1.18, -0.52);
+      ? new THREE.Vector3(1.15, 2.85, 5.85)
+      : new THREE.Vector3(1.45, 2.55, 4.85);
+    const roomTarget = new THREE.Vector3(-0.05, 1.15, 0.25);
     const mobileMonitorZ = Math.min(
       2.75,
       Math.max(
@@ -320,11 +311,11 @@ export function WorkspaceScene() {
     controls.dampingFactor = 0.06;
     controls.screenSpacePanning = false;
     controls.minDistance = 1.4;
-    controls.maxDistance = 5.0;
-    controls.maxPolarAngle = Math.PI / 2 - 0.08;
-    controls.minPolarAngle = 0.35;
-    controls.minAzimuthAngle = -Math.PI / 4.2;
-    controls.maxAzimuthAngle = Math.PI / 4.2;
+    controls.maxDistance = 10.5;
+    controls.maxPolarAngle = Math.PI / 2 - 0.06;
+    controls.minPolarAngle = 0.28;
+    controls.minAzimuthAngle = -Math.PI / 2.2;
+    controls.maxAzimuthAngle = Math.PI / 2.2;
 
     // Balanced Room Lighting (no lamp glow / spotlight effects)
     const ambientLight = new THREE.AmbientLight("#c4b5fd", 0.55);
@@ -343,42 +334,49 @@ export function WorkspaceScene() {
 
     setLoadingProgress(50);
 
-    // Room Floor + Corner Walls
+    // Spacious 3-Sided Diorama Cube Room (Floor slab + Back wall + Left wall)
+    const cubeSize = 8.4;
+    const wallHeight = 4.2;
+    const wallThick = 0.14;
+    const cubeCenterX = 0.2;
+    const cubeCenterZ = 2.75; // back inner face at z = -1.45, left inner face at x = -4.0
+
+    const floorSlabMat = new THREE.MeshStandardMaterial({
+      color: "#111424",
+      roughness: 0.72,
+      metalness: 0.18,
+    });
     const floor = new THREE.Mesh(
-      new THREE.PlaneGeometry(16, 16),
-      new THREE.MeshStandardMaterial({
-        color: "#0b0d18",
-        roughness: 0.72,
-        metalness: 0.18,
-      })
+      new THREE.BoxGeometry(cubeSize, 0.24, cubeSize),
+      floorSlabMat
     );
-    floor.rotation.x = -Math.PI / 2;
+    floor.position.set(cubeCenterX, -0.12, cubeCenterZ);
     floor.receiveShadow = true;
     scene.add(floor);
 
-    const grid = new THREE.GridHelper(14, 28, "#27203e", "#141628");
-    grid.position.y = 0.005;
+    const grid = new THREE.GridHelper(cubeSize - 0.2, 16, "#2c2448", "#181b30");
+    grid.position.set(cubeCenterX, 0.005, cubeCenterZ);
     scene.add(grid);
 
     const wallMat = new THREE.MeshStandardMaterial({
-      color: "#1c1e2e",
-      roughness: 0.9,
-      metalness: 0.03,
+      color: "#1e2032",
+      roughness: 0.88,
+      metalness: 0.04,
+      side: THREE.DoubleSide,
     });
-    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(16, 8), wallMat);
-    backWall.position.set(0, 4, -1.42);
+    const backWall = new THREE.Mesh(
+      new THREE.BoxGeometry(cubeSize, wallHeight, wallThick),
+      wallMat
+    );
+    backWall.position.set(cubeCenterX, wallHeight / 2, -1.45 - wallThick / 2);
     backWall.receiveShadow = true;
     scene.add(backWall);
 
-    const rightWall = new THREE.Mesh(new THREE.PlaneGeometry(16, 8), wallMat);
-    rightWall.rotation.y = -Math.PI / 2;
-    rightWall.position.set(2.85, 4, 0);
-    rightWall.receiveShadow = true;
-    scene.add(rightWall);
-
-    const leftWall = new THREE.Mesh(new THREE.PlaneGeometry(16, 8), wallMat);
-    leftWall.rotation.y = Math.PI / 2;
-    leftWall.position.set(-2.95, 4, 0);
+    const leftWall = new THREE.Mesh(
+      new THREE.BoxGeometry(wallThick, wallHeight, cubeSize),
+      wallMat
+    );
+    leftWall.position.set(-4.0 - wallThick / 2, wallHeight / 2, cubeCenterZ);
     leftWall.receiveShadow = true;
     scene.add(leftWall);
 
@@ -394,6 +392,21 @@ export function WorkspaceScene() {
       metalness: 0.88,
     });
     const accentBasicMat = new THREE.MeshBasicMaterial({ color: "#7856c9" });
+
+    // Subtle LED Trim Along Top & Corner of the 3-Sided Cube
+    const backLedStrip = new THREE.Mesh(
+      new THREE.BoxGeometry(cubeSize - 0.1, 0.045, 0.03),
+      accentBasicMat
+    );
+    backLedStrip.position.set(cubeCenterX, wallHeight - 0.16, -1.435);
+    scene.add(backLedStrip);
+
+    const leftLedStrip = new THREE.Mesh(
+      new THREE.BoxGeometry(0.03, 0.045, cubeSize - 0.1),
+      accentBasicMat
+    );
+    leftLedStrip.position.set(-3.985, wallHeight - 0.16, cubeCenterZ);
+    scene.add(leftLedStrip);
 
     // LoadingManager tracks ALL glTF models + textures before hiding Loading3DScreen
     let assetsReady = false;
@@ -1955,8 +1968,8 @@ export function WorkspaceScene() {
 
           const prevCamX = camera.position.x;
           const prevCamZ = camera.position.z;
-          const nextCamX = THREE.MathUtils.clamp(prevCamX + delta.x, -2.35, 2.35);
-          const nextCamZ = THREE.MathUtils.clamp(prevCamZ + delta.z, 0.55, 4.6);
+          const nextCamX = THREE.MathUtils.clamp(prevCamX + delta.x, -3.55, 6.2);
+          const nextCamZ = THREE.MathUtils.clamp(prevCamZ + delta.z, -0.8, 8.8);
           const appliedDx = nextCamX - prevCamX;
           const appliedDz = nextCamZ - prevCamZ;
           camera.position.x = nextCamX;
@@ -1965,17 +1978,17 @@ export function WorkspaceScene() {
           controls.target.z += appliedDz;
         }
 
-        // Clamp target before OrbitControls damping/update
-        controls.target.x = THREE.MathUtils.clamp(controls.target.x, -1.55, 1.55);
-        controls.target.y = THREE.MathUtils.clamp(controls.target.y, 0.75, 2.2);
-        controls.target.z = THREE.MathUtils.clamp(controls.target.z, -1.05, 0.45);
+        // Clamp target inside the spacious 3-sided cube before OrbitControls update
+        controls.target.x = THREE.MathUtils.clamp(controls.target.x, -2.6, 2.8);
+        controls.target.y = THREE.MathUtils.clamp(controls.target.y, 0.7, 2.4);
+        controls.target.z = THREE.MathUtils.clamp(controls.target.z, -1.0, 3.6);
 
         controls.update();
 
-        // Hard room collision bounds after update so camera can never clip out
-        camera.position.x = THREE.MathUtils.clamp(camera.position.x, -2.35, 2.35);
-        camera.position.y = THREE.MathUtils.clamp(camera.position.y, 0.95, 3.6);
-        camera.position.z = THREE.MathUtils.clamp(camera.position.z, 0.55, 4.6);
+        // Keep camera inside safe room/diorama bounds (never behind backWall or leftWall)
+        camera.position.x = THREE.MathUtils.clamp(camera.position.x, -3.55, 6.2);
+        camera.position.y = THREE.MathUtils.clamp(camera.position.y, 0.85, 6.8);
+        camera.position.z = THREE.MathUtils.clamp(camera.position.z, -0.8, 8.8);
       }
 
       if (cameraModeRef.current === "room") {
