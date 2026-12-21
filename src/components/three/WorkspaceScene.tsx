@@ -133,7 +133,7 @@ function createMarbleFloorTexture(): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(7, 7);
+  tex.repeat.set(5, 3.5);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
   return tex;
@@ -344,9 +344,9 @@ export function WorkspaceScene() {
     const DESK_TOP_Y = 0.802 + DESK_Y_OFFSET;
 
     const roomCamPos = isMobile
-      ? new THREE.Vector3(1.15, 2.85, 5.85)
-      : new THREE.Vector3(1.45, 2.55, 4.85);
-    const roomTarget = new THREE.Vector3(-0.05, 1.15 + DESK_Y_OFFSET * 0.5, 0.25);
+      ? new THREE.Vector3(1.5, 2.95, 6.2)
+      : new THREE.Vector3(1.85, 2.75, 5.15);
+    const roomTarget = new THREE.Vector3(0.1, 1.35, 0.25);
     const mobileMonitorZ = Math.min(
       2.75,
       Math.max(
@@ -417,7 +417,7 @@ export function WorkspaceScene() {
     controls.dampingFactor = 0.06;
     controls.screenSpacePanning = false;
     controls.minDistance = 1.4;
-    controls.maxDistance = 10.5;
+    controls.maxDistance = 8.5;
     controls.maxPolarAngle = Math.PI / 2 - 0.06;
     controls.minPolarAngle = 0.28;
     controls.minAzimuthAngle = -Math.PI / 2.2;
@@ -440,12 +440,13 @@ export function WorkspaceScene() {
 
     setLoadingProgress(50);
 
-    // Spacious 3-Sided Diorama Cube Room (Floor slab + Back wall + Left wall)
-    const cubeSize = 8.4;
-    const wallHeight = 4.2;
+    // Cozy Compact 3-Sided Diorama Cube Room (Floor slab + Back wall + Left wall)
+    const cubeWidthX = 6.2; // x: -3.0 .. +3.2
+    const cubeDepthZ = 4.2; // z: -1.45 .. +2.75
+    const wallHeight = 3.8;
     const wallThick = 0.14;
-    const cubeCenterX = 0.2;
-    const cubeCenterZ = 2.75; // back inner face at z = -1.45, left inner face at x = -4.0
+    const cubeCenterX = 0.1;
+    const cubeCenterZ = 0.65;
 
     const marbleFloorTex = createMarbleFloorTexture();
     const floorTopMat = new THREE.MeshStandardMaterial({
@@ -460,7 +461,7 @@ export function WorkspaceScene() {
       metalness: 0.15,
     });
     const floor = new THREE.Mesh(
-      new THREE.BoxGeometry(cubeSize, 0.24, cubeSize),
+      new THREE.BoxGeometry(cubeWidthX, 0.24, cubeDepthZ),
       [
         floorEdgeMat,
         floorEdgeMat,
@@ -481,7 +482,7 @@ export function WorkspaceScene() {
       side: THREE.DoubleSide,
     });
     const backWall = new THREE.Mesh(
-      new THREE.BoxGeometry(cubeSize, wallHeight, wallThick),
+      new THREE.BoxGeometry(cubeWidthX, wallHeight, wallThick),
       wallMat
     );
     backWall.position.set(cubeCenterX, wallHeight / 2, -1.45 - wallThick / 2);
@@ -489,10 +490,10 @@ export function WorkspaceScene() {
     scene.add(backWall);
 
     const leftWall = new THREE.Mesh(
-      new THREE.BoxGeometry(wallThick, wallHeight, cubeSize),
+      new THREE.BoxGeometry(wallThick, wallHeight, cubeDepthZ),
       wallMat
     );
-    leftWall.position.set(-4.0 - wallThick / 2, wallHeight / 2, cubeCenterZ);
+    leftWall.position.set(-3.0 - wallThick / 2, wallHeight / 2, cubeCenterZ);
     leftWall.receiveShadow = true;
     scene.add(leftWall);
 
@@ -511,17 +512,17 @@ export function WorkspaceScene() {
 
     // Subtle LED Trim Along Top & Corner of the 3-Sided Cube
     const backLedStrip = new THREE.Mesh(
-      new THREE.BoxGeometry(cubeSize - 0.1, 0.045, 0.03),
+      new THREE.BoxGeometry(cubeWidthX - 0.1, 0.045, 0.03),
       accentBasicMat
     );
     backLedStrip.position.set(cubeCenterX, wallHeight - 0.16, -1.435);
     scene.add(backLedStrip);
 
     const leftLedStrip = new THREE.Mesh(
-      new THREE.BoxGeometry(0.03, 0.045, cubeSize - 0.1),
+      new THREE.BoxGeometry(0.03, 0.045, cubeDepthZ - 0.1),
       accentBasicMat
     );
-    leftLedStrip.position.set(-3.985, wallHeight - 0.16, cubeCenterZ);
+    leftLedStrip.position.set(-2.985, wallHeight - 0.16, cubeCenterZ);
     scene.add(leftLedStrip);
 
     // LoadingManager tracks ALL glTF models + textures before hiding Loading3DScreen
@@ -2093,8 +2094,8 @@ export function WorkspaceScene() {
 
           const prevCamX = camera.position.x;
           const prevCamZ = camera.position.z;
-          const nextCamX = THREE.MathUtils.clamp(prevCamX + delta.x, -3.55, 6.2);
-          const nextCamZ = THREE.MathUtils.clamp(prevCamZ + delta.z, -0.8, 8.8);
+          const nextCamX = THREE.MathUtils.clamp(prevCamX + delta.x, -2.55, 5.8);
+          const nextCamZ = THREE.MathUtils.clamp(prevCamZ + delta.z, -0.8, 7.6);
           const appliedDx = nextCamX - prevCamX;
           const appliedDz = nextCamZ - prevCamZ;
           camera.position.x = nextCamX;
@@ -2103,17 +2104,17 @@ export function WorkspaceScene() {
           controls.target.z += appliedDz;
         }
 
-        // Clamp target inside the spacious 3-sided cube before OrbitControls update
-        controls.target.x = THREE.MathUtils.clamp(controls.target.x, -2.6, 2.8);
+        // Clamp target inside the cozy 3-sided cube before OrbitControls update
+        controls.target.x = THREE.MathUtils.clamp(controls.target.x, -2.0, 2.2);
         controls.target.y = THREE.MathUtils.clamp(controls.target.y, 0.7, 2.4);
-        controls.target.z = THREE.MathUtils.clamp(controls.target.z, -1.0, 3.6);
+        controls.target.z = THREE.MathUtils.clamp(controls.target.z, -1.0, 2.2);
 
         controls.update();
 
         // Keep camera inside safe room/diorama bounds (never behind backWall or leftWall)
-        camera.position.x = THREE.MathUtils.clamp(camera.position.x, -3.55, 6.2);
-        camera.position.y = THREE.MathUtils.clamp(camera.position.y, 0.85, 6.8);
-        camera.position.z = THREE.MathUtils.clamp(camera.position.z, -0.8, 8.8);
+        camera.position.x = THREE.MathUtils.clamp(camera.position.x, -2.55, 5.8);
+        camera.position.y = THREE.MathUtils.clamp(camera.position.y, 0.85, 6.2);
+        camera.position.z = THREE.MathUtils.clamp(camera.position.z, -0.8, 7.6);
       }
 
       if (cameraModeRef.current === "room") {
