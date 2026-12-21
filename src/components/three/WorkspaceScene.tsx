@@ -399,12 +399,12 @@ export function WorkspaceScene() {
     webglRenderer.setClearColor(0x000000, 0);
     webglRenderer.setSize(width, height);
     webglRenderer.setPixelRatio(
-      Math.min(window.devicePixelRatio, isMobile ? 1.25 : 1.5)
+      Math.min(window.devicePixelRatio, isMobile ? 1.0 : 1.15)
     );
     webglRenderer.shadowMap.enabled = true;
-    webglRenderer.shadowMap.type = isMobile
-      ? THREE.PCFShadowMap
-      : THREE.PCFSoftShadowMap;
+    webglRenderer.shadowMap.type = THREE.PCFShadowMap;
+    webglRenderer.shadowMap.autoUpdate = false;
+    webglRenderer.shadowMap.needsUpdate = true;
     webglRenderer.localClippingEnabled = false;
     webglRenderer.toneMapping = THREE.ACESFilmicToneMapping;
     webglRenderer.toneMappingExposure = 1.12;
@@ -458,7 +458,7 @@ export function WorkspaceScene() {
     const keyLight = new THREE.DirectionalLight("#fff7ed", 1.15);
     keyLight.position.set(2.4, 5.2, 4.4);
     keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(isMobile ? 512 : 1024, isMobile ? 512 : 1024);
+    keyLight.shadow.mapSize.set(512, 512);
     keyLight.shadow.bias = -0.0004;
     scene.add(keyLight);
 
@@ -2206,7 +2206,9 @@ export function WorkspaceScene() {
     const clock = new THREE.Clock();
     const moveForward = new THREE.Vector3();
     const moveRight = new THREE.Vector3();
+    const wasdDelta = new THREE.Vector3();
     let lastClockUpdate = -1;
+    let frameTick = 0;
 
     const lastCssMatrix = new THREE.Matrix4();
     let cssDirty = true;
@@ -2233,6 +2235,7 @@ export function WorkspaceScene() {
         curtainOpenCurrent += (curtainOpenTarget - curtainOpenCurrent) * 0.14;
         updateCurtainVisuals(curtainOpenCurrent);
         windowMoonLight.intensity = 1.0 + curtainOpenCurrent * 3.6;
+        webglRenderer.shadowMap.needsUpdate = true;
       }
 
       crtBackShell.visible = false;
@@ -2285,9 +2288,6 @@ export function WorkspaceScene() {
           alarmClockCtx.fillText(ampm, 405, 224);
 
           alarmClockTex.needsUpdate = true;
-          if (alarmClockMat) {
-            alarmClockMat.needsUpdate = true;
-          }
         }
       }
 
@@ -2335,24 +2335,24 @@ export function WorkspaceScene() {
           moveForward.normalize();
           moveRight.crossVectors(moveForward, camera.up).normalize();
 
-          const delta = new THREE.Vector3();
+          wasdDelta.set(0, 0, 0);
           if (keysPressed.has("w") || keysPressed.has("arrowup")) {
-            delta.addScaledVector(moveForward, speed);
+            wasdDelta.addScaledVector(moveForward, speed);
           }
           if (keysPressed.has("s") || keysPressed.has("arrowdown")) {
-            delta.addScaledVector(moveForward, -speed);
+            wasdDelta.addScaledVector(moveForward, -speed);
           }
           if (keysPressed.has("a") || keysPressed.has("arrowleft")) {
-            delta.addScaledVector(moveRight, -speed);
+            wasdDelta.addScaledVector(moveRight, -speed);
           }
           if (keysPressed.has("d") || keysPressed.has("arrowright")) {
-            delta.addScaledVector(moveRight, speed);
+            wasdDelta.addScaledVector(moveRight, speed);
           }
 
           const prevCamX = camera.position.x;
           const prevCamZ = camera.position.z;
-          const nextCamX = THREE.MathUtils.clamp(prevCamX + delta.x, -2.55, 5.8);
-          const nextCamZ = THREE.MathUtils.clamp(prevCamZ + delta.z, -0.8, 7.6);
+          const nextCamX = THREE.MathUtils.clamp(prevCamX + wasdDelta.x, -2.55, 5.8);
+          const nextCamZ = THREE.MathUtils.clamp(prevCamZ + wasdDelta.z, -0.8, 7.6);
           const appliedDx = nextCamX - prevCamX;
           const appliedDz = nextCamZ - prevCamZ;
           camera.position.x = nextCamX;
@@ -2378,7 +2378,13 @@ export function WorkspaceScene() {
         points.rotation.y = elapsed * 0.025;
       }
 
-      webglRenderer.render(scene, camera);
+      frameTick++;
+      const settledInScreen =
+        (mode === "monitor" && camera.position.distanceToSquared(monitorCamPos) < 0.002) ||
+        (mode === "laptop" && camera.position.distanceToSquared(laptopCamPos) < 0.002);
+      if (!settledInScreen || frameTick % 2 === 0) {
+        webglRenderer.render(scene, camera);
+      }
       camera.updateMatrixWorld();
       if (cssDirty || !lastCssMatrix.equals(camera.matrixWorld)) {
         cssRenderer.render(scene, camera);
@@ -2388,6 +2394,7 @@ export function WorkspaceScene() {
 
       if (assetsReady && !firstFrameAfterLoad) {
         firstFrameAfterLoad = true;
+        webglRenderer.shadowMap.needsUpdate = true;
         setLoadingProgress(100);
         setReadyToStart(true);
       }
