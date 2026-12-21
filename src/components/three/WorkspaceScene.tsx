@@ -75,6 +75,70 @@ function createFeltDeskmatTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+function createMarbleFloorTexture(): THREE.CanvasTexture {
+  const size = 512;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d")!;
+
+  // Soft icy blue-white marble base
+  const baseGrad = ctx.createLinearGradient(0, 0, size, size);
+  baseGrad.addColorStop(0, "#cde0f3");
+  baseGrad.addColorStop(0.5, "#dbe9f7");
+  baseGrad.addColorStop(1, "#bdd3eb");
+  ctx.fillStyle = baseGrad;
+  ctx.fillRect(0, 0, size, size);
+
+  // Cloudy marble patches
+  for (let i = 0; i < 42; i++) {
+    const cx = ((i * 137) % size);
+    const cy = ((i * 223) % size);
+    const r = 45 + ((i * 53) % 95);
+    const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, r);
+    const isLight = i % 2 === 0;
+    g.addColorStop(
+      0,
+      isLight ? "rgba(255,255,255,0.34)" : "rgba(125,162,205,0.22)"
+    );
+    g.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Organic marble veins
+  for (let v = 0; v < 18; v++) {
+    ctx.beginPath();
+    let x = ((v * 97) % size);
+    let y = ((v * 61) % size);
+    ctx.moveTo(x, y);
+    for (let s = 0; s < 10; s++) {
+      x += Math.sin(v * 1.7 + s * 0.9) * 38 + 22;
+      y += Math.cos(v * 2.1 + s * 1.1) * 34 + 18;
+      ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle =
+      v % 3 === 0 ? "rgba(255,255,255,0.42)" : "rgba(110,148,194,0.28)";
+    ctx.lineWidth = v % 3 === 0 ? 2.2 : 1.2;
+    ctx.stroke();
+  }
+
+  // Subtle ceramic tile grout border
+  ctx.strokeStyle = "rgba(105, 138, 178, 0.48)";
+  ctx.lineWidth = 4;
+  ctx.strokeRect(0, 0, size, size);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(7, 7);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
 export function WorkspaceScene() {
   const locale = (useLocale() === "vi" ? "vi" : "en") as "en" | "vi";
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -341,27 +405,37 @@ export function WorkspaceScene() {
     const cubeCenterX = 0.2;
     const cubeCenterZ = 2.75; // back inner face at z = -1.45, left inner face at x = -4.0
 
-    const floorSlabMat = new THREE.MeshStandardMaterial({
-      color: "#111424",
-      roughness: 0.72,
-      metalness: 0.18,
+    const marbleFloorTex = createMarbleFloorTexture();
+    const floorTopMat = new THREE.MeshStandardMaterial({
+      map: marbleFloorTex,
+      roughness: 0.28,
+      metalness: 0.08,
+      envMapIntensity: 0.65,
+    });
+    const floorEdgeMat = new THREE.MeshStandardMaterial({
+      color: "#2b425c",
+      roughness: 0.7,
+      metalness: 0.15,
     });
     const floor = new THREE.Mesh(
       new THREE.BoxGeometry(cubeSize, 0.24, cubeSize),
-      floorSlabMat
+      [
+        floorEdgeMat,
+        floorEdgeMat,
+        floorTopMat,
+        floorEdgeMat,
+        floorEdgeMat,
+        floorEdgeMat,
+      ]
     );
     floor.position.set(cubeCenterX, -0.12, cubeCenterZ);
     floor.receiveShadow = true;
     scene.add(floor);
 
-    const grid = new THREE.GridHelper(cubeSize - 0.2, 16, "#2c2448", "#181b30");
-    grid.position.set(cubeCenterX, 0.005, cubeCenterZ);
-    scene.add(grid);
-
     const wallMat = new THREE.MeshStandardMaterial({
-      color: "#1e2032",
-      roughness: 0.88,
-      metalness: 0.04,
+      color: "#80c9ef",
+      roughness: 0.85,
+      metalness: 0.02,
       side: THREE.DoubleSide,
     });
     const backWall = new THREE.Mesh(
@@ -2035,6 +2109,7 @@ export function WorkspaceScene() {
       pmremGenerator.dispose();
       envTexture.dispose();
       feltTex.dispose();
+      marbleFloorTex.dispose();
       vspBadgeTex.dispose();
       alarmClockTex.dispose();
       wallPosterBgTex.dispose();
