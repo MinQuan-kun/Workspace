@@ -16,6 +16,8 @@ export interface WorkspaceConfig {
   christmasEvent: boolean;
   mainWallpaper: string;
   laptopWallpaper: string;
+  wallPosterLeft: string;
+  wallPosterRight: string;
   hiddenApps: string[];
   appIcons: Record<string, string>;
   customApps: CustomAppConfig[];

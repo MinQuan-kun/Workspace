@@ -40,7 +40,7 @@ export function DevStudioDrawer({
 
   const uploadToProject = async (
     file: File,
-    folder: "screen" | "icons",
+    folder: "screen" | "icons" | "hero",
     onUploaded: (publicPath: string) => void
   ) => {
     const reader = new FileReader();
@@ -77,6 +77,8 @@ export function DevStudioDrawer({
       christmasEvent: rigConfig.christmasEvent,
       mainWallpaper: rigConfig.mainWallpaper,
       laptopWallpaper: rigConfig.laptopWallpaper,
+      wallPosterLeft: rigConfig.wallPosterLeft,
+      wallPosterRight: rigConfig.wallPosterRight,
       hiddenApps: rigConfig.hiddenApps,
       appIcons: rigConfig.appIcons,
       customApps: rigConfig.customApps,
@@ -246,6 +248,67 @@ export function DevStudioDrawer({
                   if (f) {
                     void uploadToProject(f, "screen", (p) =>
                       onUpdateRig({ laptopWallpaper: p })
+                    );
+                  }
+                }}
+              />
+            </label>
+          </div>
+        </div>
+      </div>
+
+      {/* Wall Posters */}
+      <div className="space-y-2.5">
+        <div className="font-mono text-[11px] text-muted uppercase">
+          {locale === "vi" ? "Ảnh treo tường" : "Wall Posters"}
+        </div>
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              value={rigConfig.wallPosterLeft}
+              onChange={(e) => onUpdateRig({ wallPosterLeft: e.target.value })}
+              placeholder="/images/hero/pic2.jpg"
+              className="flex-1 rounded-lg bg-void/80 border border-white/15 px-2.5 py-1.5 font-mono text-[11px] text-white"
+            />
+            <label className="inline-flex items-center gap-1 rounded-lg border border-spectral/40 bg-spectral/15 px-2.5 py-1.5 font-mono text-[11px] text-spectral cursor-pointer">
+              <ImagePlus className="h-3.5 w-3.5" />
+              <span>{locale === "vi" ? "Trái" : "Left"}</span>
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) {
+                    void uploadToProject(f, "hero", (p) =>
+                      onUpdateRig({ wallPosterLeft: p })
+                    );
+                  }
+                }}
+              />
+            </label>
+          </div>
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              value={rigConfig.wallPosterRight}
+              onChange={(e) => onUpdateRig({ wallPosterRight: e.target.value })}
+              placeholder="/images/hero/pic1.jpg"
+              className="flex-1 rounded-lg bg-void/80 border border-white/15 px-2.5 py-1.5 font-mono text-[11px] text-white"
+            />
+            <label className="inline-flex items-center gap-1 rounded-lg border border-spectral/40 bg-spectral/15 px-2.5 py-1.5 font-mono text-[11px] text-spectral cursor-pointer">
+              <ImagePlus className="h-3.5 w-3.5" />
+              <span>{locale === "vi" ? "Phải" : "Right"}</span>
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) {
+                    void uploadToProject(f, "hero", (p) =>
+                      onUpdateRig({ wallPosterRight: p })
                     );
                   }
                 }}

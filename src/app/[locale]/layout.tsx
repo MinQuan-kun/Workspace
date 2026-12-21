@@ -94,7 +94,7 @@ export async function generateMetadata({
       description,
       images: [
         {
-          url: "/images/screen/main_screen.jpg",
+          url: "/images/preview/main.png",
           width: 1200,
           height: 630,
           alt: "Ikkun - workspace",

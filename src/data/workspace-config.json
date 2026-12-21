@@ -3,6 +3,8 @@
   "christmasEvent": true,
   "mainWallpaper": "/images/screen/main_screen.jpg",
   "laptopWallpaper": "/images/screen/laptop_screen.jpg",
+  "wallPosterLeft": "/images/hero/pic2.jpg",
+  "wallPosterRight": "/images/hero/pic1.jpg",
   "hiddenApps": [
     "game-usagimon",
     "game-mikupix",

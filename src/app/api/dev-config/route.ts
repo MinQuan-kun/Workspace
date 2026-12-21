@@ -45,11 +45,12 @@ export async function POST(req: Request) {
     // Handle optional base64 image upload into public/images/...
     if (body.uploadImage) {
       const { folder, filename, dataUrl } = body.uploadImage as {
-        folder: "screen" | "icons";
+        folder: "screen" | "icons" | "hero";
         filename: string;
         dataUrl: string;
       };
-      const safeFolder = folder === "icons" ? "icons" : "screen";
+      const safeFolder =
+        folder === "icons" ? "icons" : folder === "hero" ? "hero" : "screen";
       const safeName = filename.replace(/[^a-zA-Z0-9._-]/g, "_");
       const match = dataUrl.match(
         /^data:image\/([a-zA-Z0-9+.-]+);base64,(.+)$/

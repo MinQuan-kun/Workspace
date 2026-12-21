@@ -80,14 +80,14 @@ function getUtc7TimeWeights(): {
 
 function createSlattedVentTexture(): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
-  canvas.width = 64;
+  canvas.width = 128;
   canvas.height = 512;
   const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = "#e2e8f0";
-  ctx.fillRect(0, 0, 64, 512);
-  ctx.fillStyle = "#1e293b";
-  for (let y = 10; y < 504; y += 10) {
-    ctx.fillRect(6, y, 52, 4);
+  ctx.fillStyle = "#f1f5f9";
+  ctx.fillRect(0, 0, 128, 512);
+  ctx.fillStyle = "#0f172a";
+  for (let y = 10; y < 502; y += 16) {
+    ctx.fillRect(8, y, 112, 7);
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -157,6 +157,55 @@ function createTopIoTexture(): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
+}
+
+function createMiSideToonGradient(): THREE.DataTexture {
+  // Soft 4-step anime cel ramp matching MiSide stylized room shading
+  const shades = new Uint8Array([
+    116, 116, 116, 255,
+    166, 166, 166, 255,
+    214, 214, 214, 255,
+    255, 255, 255, 255,
+  ]);
+  const tex = new THREE.DataTexture(shades, 4, 1, THREE.RGBAFormat);
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = false;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function applyMiSideToonPass(root: THREE.Object3D, gradientMap: THREE.DataTexture) {
+  const convertMat = (mat: THREE.Material): THREE.Material => {
+    if (!(mat instanceof THREE.MeshStandardMaterial)) return mat;
+    // Keep transparent glass panels & alpha-cutout materials untouched
+    if (mat.transparent && mat.opacity < 0.9) return mat;
+    const toon = new THREE.MeshToonMaterial({
+      color: mat.color.clone(),
+      map: mat.map,
+      gradientMap,
+      emissive: mat.emissive ? mat.emissive.clone() : new THREE.Color(0x000000),
+      emissiveMap: mat.emissiveMap,
+      emissiveIntensity: mat.emissiveIntensity,
+      transparent: mat.transparent,
+      opacity: mat.opacity,
+      alphaTest: mat.alphaTest,
+      side: mat.side,
+      depthWrite: mat.depthWrite,
+    });
+    mat.dispose();
+    return toon;
+  };
+
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh || !mesh.material) return;
+    if (Array.isArray(mesh.material)) {
+      mesh.material = mesh.material.map(convertMat);
+    } else {
+      mesh.material = convertMat(mesh.material);
+    }
+  });
 }
 
 function createGlassCautionTexture(): THREE.CanvasTexture {
@@ -569,8 +618,8 @@ export function WorkspaceScene() {
     const camera = new THREE.PerspectiveCamera(
       isMobile ? 52 : 42,
       aspect,
-      0.1,
-      60
+      0.25,
+      50
     );
     const DESK_Y_OFFSET = 0.22;
     const DESK_TOP_Y = 0.802 + DESK_Y_OFFSET;
@@ -611,7 +660,7 @@ export function WorkspaceScene() {
     webglRenderer.shadowMap.needsUpdate = true;
     webglRenderer.localClippingEnabled = false;
     webglRenderer.toneMapping = THREE.ACESFilmicToneMapping;
-    webglRenderer.toneMappingExposure = 1.12;
+    webglRenderer.toneMappingExposure = 1.02;
     webglRenderer.outputColorSpace = THREE.SRGBColorSpace;
     webglRenderer.domElement.style.position = "absolute";
     webglRenderer.domElement.style.inset = "0";
@@ -620,13 +669,14 @@ export function WorkspaceScene() {
     webglElRef.current = webglRenderer.domElement;
     container.appendChild(webglRenderer.domElement);
 
+    const miSideToonGrad = createMiSideToonGradient();
     const pmremGenerator = new THREE.PMREMGenerator(webglRenderer);
     const envTexture = pmremGenerator.fromScene(
       new RoomEnvironment(),
       0.04
     ).texture;
     scene.environment = envTexture;
-    scene.environmentIntensity = 0.22;
+    scene.environmentIntensity = 0.05;
 
     const cssRenderer = new CSS3DRenderer();
     cssRenderer.setSize(width, height);
@@ -652,8 +702,8 @@ export function WorkspaceScene() {
     controls.maxDistance = 8.5;
     controls.maxPolarAngle = Math.PI / 2 - 0.06;
     controls.minPolarAngle = 0.28;
-    controls.minAzimuthAngle = -Math.PI / 2.2;
-    controls.maxAzimuthAngle = Math.PI / 2.2;
+    controls.minAzimuthAngle = -Math.PI / 2.8;
+    controls.maxAzimuthAngle = Math.PI / 2.8;
 
     // Realistic Multi-Point Room Lighting (clear bright/dark contrast)
     const ambientLight = new THREE.AmbientLight("#b8cce0", 0.24);
@@ -1276,6 +1326,9 @@ export function WorkspaceScene() {
         opacity: 0,
         blending: THREE.NoBlending,
         side: THREE.FrontSide,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
       })
     );
     screenHole.position.set(0, 0.014, 0.023);
@@ -1548,12 +1601,19 @@ export function WorkspaceScene() {
     laptopTiltPivot.rotation.x = 0.24;
     laptopGroup.add(laptopTiltPivot);
 
-    const wallPosterBgTex = textureLoader.load("/images/hero/pic1.jpg");
-    wallPosterBgTex.colorSpace = THREE.SRGBColorSpace;
-    const wallPosterCharTex = textureLoader.load(
-      "/images/hero/pic2.jpg"
-    );
-    wallPosterCharTex.colorSpace = THREE.SRGBColorSpace;
+    const maxAniso = Math.min(8, webglRenderer.capabilities.getMaxAnisotropy() || 4);
+    const loadWallPosterTex = (url: string) => {
+      const tex = textureLoader.load(url);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = maxAniso;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      return tex;
+    };
+    let activeWallLeftUrl = rigConfigRef.current.wallPosterLeft || "/images/hero/pic2.jpg";
+    let activeWallRightUrl = rigConfigRef.current.wallPosterRight || "/images/hero/pic1.jpg";
+    let wallPosterCharTex = loadWallPosterTex(activeWallLeftUrl);
+    let wallPosterBgTex = loadWallPosterTex(activeWallRightUrl);
 
     // BACK WALL POSTERS (Framed anime & portfolio art)
     const createWallPoster = (
@@ -1571,16 +1631,18 @@ export function WorkspaceScene() {
       frame.castShadow = true;
       scene.add(frame);
 
+      const artMat = new THREE.MeshBasicMaterial({ map: tex });
       const art = new THREE.Mesh(
         new THREE.PlaneGeometry(w, h),
-        new THREE.MeshBasicMaterial({ map: tex })
+        artMat
       );
       art.position.set(x, y, -1.382);
       scene.add(art);
+      return artMat;
     };
 
-    createWallPoster(wallPosterCharTex, 0.68, 0.9, -1.18, 2.38);
-    createWallPoster(wallPosterBgTex, 1.08, 0.62, 1.18, 2.38);
+    const wallArtLeftMat = createWallPoster(wallPosterCharTex, 0.68, 0.9, -1.18, 2.38);
+    const wallArtRightMat = createWallPoster(wallPosterBgTex, 1.04, 0.78, 1.18, 2.38);
 
     const dracoLoader = new DRACOLoader();
     dracoLoader.setDecoderPath("/draco/");
@@ -1963,6 +2025,9 @@ export function WorkspaceScene() {
       metalness: 0.18,
     });
     const slattedVentTex = createSlattedVentTexture();
+    slattedVentTex.anisotropy = maxAniso;
+    slattedVentTex.minFilter = THREE.LinearMipmapLinearFilter;
+    slattedVentTex.magFilter = THREE.LinearFilter;
     const dustFilterTex = createDustFilterTexture();
     const topIoTex = createTopIoTexture();
     const glassCautionTex = createGlassCautionTexture();
@@ -1991,24 +2056,24 @@ export function WorkspaceScene() {
     frontPanel.receiveShadow = true;
     pcGroup.add(frontPanel);
 
-    // Side slatted intake vents on left & right edges of front bezel
+    // Side slatted intake vent strictly on the solid white side (+X plane, never bleeding onto front)
     const ventMat = new THREE.MeshStandardMaterial({
       map: slattedVentTex,
       roughness: 0.6,
       metalness: 0.1,
+      side: THREE.FrontSide,
     });
-    [-1, 1].forEach((side) => {
-      const ventStrip = new THREE.Mesh(
-        new THREE.BoxGeometry(0.012, caseH - 0.02, 0.056),
-        ventMat
-      );
-      ventStrip.position.set(
-        side * (caseW / 2 - 0.002),
-        caseFeetH + caseH / 2,
-        caseD / 2 - 0.048
-      );
-      pcGroup.add(ventStrip);
-    });
+    const ventStrip = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.032, caseH - 0.02),
+      ventMat
+    );
+    ventStrip.rotation.y = Math.PI / 2;
+    ventStrip.position.set(
+      caseW / 2 + 0.001,
+      caseFeetH + caseH / 2,
+      caseD / 2 - 0.018
+    );
+    pcGroup.add(ventStrip);
 
     // Top white panel + flush black magnetic dust filter + front-top I/O bar
     const topPanel = new THREE.Mesh(
@@ -2161,7 +2226,7 @@ export function WorkspaceScene() {
 
         const chairGroup = new THREE.Group();
         chairGroup.position.set(0.28, 0, 0.88);
-        chairGroup.rotation.y = Math.PI - THREE.MathUtils.degToRad(75);
+        chairGroup.rotation.y = THREE.MathUtils.degToRad(235);
         chairGroup.add(chair);
         scene.add(chairGroup);
       },
@@ -2236,7 +2301,10 @@ export function WorkspaceScene() {
               if (mat.name === "back (1)") {
                 mesh.visible = false;
                 isTransparentMesh = true;
-              } else if (mat.name === "Glass" || mat.transparent) {
+              } else if (mat.name === "Glass") {
+                mesh.visible = false;
+                isTransparentMesh = true;
+              } else if (mat.transparent) {
                 mat.depthWrite = false;
                 mat.side = THREE.DoubleSide;
                 isTransparentMesh = true;
@@ -2319,7 +2387,7 @@ export function WorkspaceScene() {
           );
           const screenPos = dispCenter
             .clone()
-            .addScaledVector(avgNormal, 0.004);
+            .addScaledVector(avgNormal, 0.007);
 
           // Hide original Nitro display mesh so it never occludes the CSS3D IKKUN.OS screen
           disp.visible = false;
@@ -2343,6 +2411,9 @@ export function WorkspaceScene() {
               opacity: 0,
               blending: THREE.NoBlending,
               side: THREE.FrontSide,
+              polygonOffset: true,
+              polygonOffsetFactor: -4,
+              polygonOffsetUnits: -4,
             })
           );
           laptopScreenHole.position.copy(screenPos);
@@ -2704,6 +2775,26 @@ export function WorkspaceScene() {
       const elapsed = clock.getElapsedTime();
       const cfg = rigConfigRef.current;
 
+      // Live-update wall posters when edited in Dev Studio
+      const nextLeftUrl = cfg.wallPosterLeft || "/images/hero/pic2.jpg";
+      if (nextLeftUrl !== activeWallLeftUrl) {
+        activeWallLeftUrl = nextLeftUrl;
+        const oldTex = wallPosterCharTex;
+        wallPosterCharTex = loadWallPosterTex(nextLeftUrl);
+        wallArtLeftMat.map = wallPosterCharTex;
+        wallArtLeftMat.needsUpdate = true;
+        oldTex.dispose();
+      }
+      const nextRightUrl = cfg.wallPosterRight || "/images/hero/pic1.jpg";
+      if (nextRightUrl !== activeWallRightUrl) {
+        activeWallRightUrl = nextRightUrl;
+        const oldTex = wallPosterBgTex;
+        wallPosterBgTex = loadWallPosterTex(nextRightUrl);
+        wallArtRightMat.map = wallPosterBgTex;
+        wallArtRightMat.needsUpdate = true;
+        oldTex.dispose();
+      }
+
       // Toggleable Long Wall Light Bar (smooth transition)
       const lightActive = wallLightOnRef.current;
       wallWashLight.intensity +=
@@ -2912,8 +3003,8 @@ export function WorkspaceScene() {
 
           const prevCamX = camera.position.x;
           const prevCamZ = camera.position.z;
-          const nextCamX = THREE.MathUtils.clamp(prevCamX + wasdDelta.x, -2.55, 5.8);
-          const nextCamZ = THREE.MathUtils.clamp(prevCamZ + wasdDelta.z, -0.8, 7.6);
+          const nextCamX = THREE.MathUtils.clamp(prevCamX + wasdDelta.x, -2.15, 5.4);
+          const nextCamZ = THREE.MathUtils.clamp(prevCamZ + wasdDelta.z, 0.35, 7.2);
           const appliedDx = nextCamX - prevCamX;
           const appliedDz = nextCamZ - prevCamZ;
           camera.position.x = nextCamX;
@@ -2923,16 +3014,16 @@ export function WorkspaceScene() {
         }
 
         // Clamp target inside the cozy 3-sided cube before OrbitControls update
-        controls.target.x = THREE.MathUtils.clamp(controls.target.x, -2.0, 2.2);
-        controls.target.y = THREE.MathUtils.clamp(controls.target.y, 0.7, 2.4);
-        controls.target.z = THREE.MathUtils.clamp(controls.target.z, -1.0, 2.2);
+        controls.target.x = THREE.MathUtils.clamp(controls.target.x, -1.6, 2.0);
+        controls.target.y = THREE.MathUtils.clamp(controls.target.y, 0.75, 2.3);
+        controls.target.z = THREE.MathUtils.clamp(controls.target.z, -0.65, 2.0);
 
         controls.update();
 
-        // Keep camera inside safe room/diorama bounds (never behind backWall or leftWall)
-        camera.position.x = THREE.MathUtils.clamp(camera.position.x, -2.55, 5.8);
-        camera.position.y = THREE.MathUtils.clamp(camera.position.y, 0.85, 6.2);
-        camera.position.z = THREE.MathUtils.clamp(camera.position.z, -0.8, 7.6);
+        // Keep camera inside safe room/diorama bounds (never behind monitor or clipping into blue walls)
+        camera.position.x = THREE.MathUtils.clamp(camera.position.x, -2.15, 5.4);
+        camera.position.y = THREE.MathUtils.clamp(camera.position.y, 0.9, 6.0);
+        camera.position.z = THREE.MathUtils.clamp(camera.position.z, 0.35, 7.2);
       }
 
       if (cameraModeRef.current === "room") {
@@ -2955,6 +3046,7 @@ export function WorkspaceScene() {
 
       if (assetsReady && !firstFrameAfterLoad) {
         firstFrameAfterLoad = true;
+        applyMiSideToonPass(scene, miSideToonGrad);
         webglRenderer.shadowMap.needsUpdate = true;
         setLoadingProgress(100);
         setReadyToStart(true);
@@ -2985,6 +3077,7 @@ export function WorkspaceScene() {
       dracoLoader.dispose();
       controls.dispose();
       pmremGenerator.dispose();
+      miSideToonGrad.dispose();
       envTexture.dispose();
       feltTex.dispose();
       woodDeskTex.dispose();
@@ -3201,16 +3294,14 @@ export function WorkspaceScene() {
                     ? "Wall Light: ON"
                     : "Wall Light: OFF"
               }
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-2 font-mono text-xs transition-all cursor-pointer ${
-                wallLightOn
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-2 font-mono text-xs transition-all cursor-pointer ${wallLightOn
                   ? "glass-panel border-amber-300/45 text-amber-200"
                   : "glass-panel text-muted hover:border-lavender/45"
-              }`}
+                }`}
             >
               <Lightbulb
-                className={`h-3.5 w-3.5 ${
-                  wallLightOn ? "text-amber-300" : "text-muted"
-                }`}
+                className={`h-3.5 w-3.5 ${wallLightOn ? "text-amber-300" : "text-muted"
+                  }`}
               />
               <span className="hidden sm:inline">
                 {locale === "vi" ? "Đèn" : "Light"}
