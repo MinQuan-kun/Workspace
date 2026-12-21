@@ -36,33 +36,46 @@ import { soundEngine } from "@/components/three/soundEngine";
 
 type CameraMode = "room" | "monitor" | "laptop";
 type TimeOfDay = "day" | "afternoon" | "night";
+type TimeMode = "auto" | TimeOfDay;
 
-function createSunbeamTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement("canvas");
-  canvas.width = 256;
-  canvas.height = 512;
-  const ctx = canvas.getContext("2d")!;
-  const vGrad = ctx.createLinearGradient(0, 0, 0, 512);
-  vGrad.addColorStop(0, "rgba(255, 250, 220, 0.05)");
-  vGrad.addColorStop(0.12, "rgba(255, 250, 220, 0.44)");
-  vGrad.addColorStop(0.6, "rgba(255, 245, 200, 0.18)");
-  vGrad.addColorStop(1, "rgba(255, 240, 180, 0)");
-  ctx.fillStyle = vGrad;
-  ctx.fillRect(0, 0, 256, 512);
+function smoothStep01(edge0: number, edge1: number, x: number): number {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
 
-  // Soft horizontal fade at edges
-  ctx.globalCompositeOperation = "destination-in";
-  const hGrad = ctx.createLinearGradient(0, 0, 256, 0);
-  hGrad.addColorStop(0, "rgba(0,0,0,0)");
-  hGrad.addColorStop(0.24, "rgba(0,0,0,1)");
-  hGrad.addColorStop(0.76, "rgba(0,0,0,1)");
-  hGrad.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = hGrad;
-  ctx.fillRect(0, 0, 256, 512);
+function getUtc7TimeWeights(): {
+  dayW: number;
+  aftW: number;
+  nightW: number;
+  phase: TimeOfDay;
+} {
+  const utcPlus7 = new Date(Date.now() + 7 * 60 * 60 * 1000);
+  const h =
+    utcPlus7.getUTCHours() +
+    utcPlus7.getUTCMinutes() / 60 +
+    utcPlus7.getUTCSeconds() / 3600;
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+  // 04:30 -> 05:30: Night to Day; 05:00 - 14:00: Day; 14:00 - 15:00: Day to Afternoon;
+  // 15:00 - 17:30: Afternoon; 17:30 - 18:15: Afternoon to Night; else Night
+  if (h >= 4.5 && h < 5.5) {
+    const t = smoothStep01(4.5, 5.5, h);
+    return { dayW: t, aftW: 0, nightW: 1 - t, phase: h >= 5.0 ? "day" : "night" };
+  }
+  if (h >= 5.5 && h < 14.0) {
+    return { dayW: 1, aftW: 0, nightW: 0, phase: "day" };
+  }
+  if (h >= 14.0 && h < 15.0) {
+    const t = smoothStep01(14.0, 15.0, h);
+    return { dayW: 1 - t, aftW: t, nightW: 0, phase: t >= 0.5 ? "afternoon" : "day" };
+  }
+  if (h >= 15.0 && h < 17.5) {
+    return { dayW: 0, aftW: 1, nightW: 0, phase: "afternoon" };
+  }
+  if (h >= 17.5 && h < 18.25) {
+    const t = smoothStep01(17.5, 18.25, h);
+    return { dayW: 0, aftW: 1 - t, nightW: t, phase: t >= 0.5 ? "night" : "afternoon" };
+  }
+  return { dayW: 0, aftW: 0, nightW: 1, phase: "night" };
 }
 
 function createWindowFloorLightTexture(): THREE.CanvasTexture {
@@ -276,7 +289,10 @@ export function WorkspaceScene() {
 
   const [cameraMode, setCameraMode] = useState<CameraMode>("room");
   const [wallLightOn, setWallLightOn] = useState(true);
-  const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>("day");
+  const [timeMode, setTimeMode] = useState<TimeMode>("auto");
+  const [autoPhase, setAutoPhase] = useState<TimeOfDay>(
+    () => getUtc7TimeWeights().phase
+  );
   const [isMobileView, setIsMobileView] = useState(false);
   const [rigConfig, setRigConfig] = useState<RigConfig>(DEFAULT_RIG_CONFIG);
   const [devOpen, setDevOpen] = useState(false);
@@ -295,7 +311,7 @@ export function WorkspaceScene() {
 
   const cameraModeRef = useRef<CameraMode>("room");
   const wallLightOnRef = useRef(true);
-  const timeOfDayRef = useRef<TimeOfDay>("day");
+  const timeModeRef = useRef<TimeMode>("auto");
   const isLoadingRef = useRef(true);
   const lastHoverEnterRef = useRef(0);
   const lastHoverExitRef = useRef(0);
@@ -321,8 +337,15 @@ export function WorkspaceScene() {
   }, [wallLightOn]);
 
   useEffect(() => {
-    timeOfDayRef.current = timeOfDay;
-  }, [timeOfDay]);
+    timeModeRef.current = timeMode;
+  }, [timeMode]);
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      setAutoPhase(getUtc7TimeWeights().phase);
+    }, 5000);
+    return () => clearInterval(id);
+  }, []);
 
   useEffect(() => {
     isLoadingRef.current = isLoading;
@@ -843,38 +866,63 @@ export function WorkspaceScene() {
     windowSkyPlane.rotation.y = Math.PI / 2;
     scene.add(windowSkyPlane);
 
-    // Morning / Afternoon Volumetric Sunbeam streaming diagonally INTO the room (+X, -Y)
-    const sunbeamTex = createSunbeamTexture();
+    // Morning / Afternoon Volumetric 3D Light Shaft (soft Fresnel edge fade from every angle)
     const sunFloorTex = createWindowFloorLightTexture();
-    const sunbeamMat = new THREE.MeshBasicMaterial({
-      map: sunbeamTex,
-      color: "#fef08a",
+    const sunbeamUniforms = {
+      uColor: { value: new THREE.Color("#fef08a") },
+      uOpacity: { value: 0.14 },
+    };
+    const sunbeamMat = new THREE.ShaderMaterial({
+      uniforms: sunbeamUniforms,
       transparent: true,
-      opacity: 0.36,
-      blending: THREE.AdditiveBlending,
       depthWrite: false,
-      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      side: THREE.FrontSide,
+      vertexShader: `
+        varying vec2 vUv;
+        varying vec3 vNormal;
+        varying vec3 vViewDir;
+        void main() {
+          vUv = uv;
+          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+          vNormal = normalize(normalMatrix * normal);
+          vViewDir = normalize(-mvPos.xyz);
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor;
+        uniform float uOpacity;
+        varying vec2 vUv;
+        varying vec3 vNormal;
+        varying vec3 vViewDir;
+        void main() {
+          float fresnel = pow(abs(dot(normalize(vNormal), normalize(vViewDir))), 1.75);
+          float vFade = smoothstep(0.0, 0.38, vUv.y) * smoothstep(1.0, 0.82, vUv.y);
+          float alpha = fresnel * vFade * uOpacity;
+          gl_FragColor = vec4(uColor, alpha);
+        }
+      `,
     });
     const sunbeamGroup = new THREE.Group();
     sunbeamGroup.position.set(-2.96, 2.38, 0.92);
-    // Positive Z rotation tilts -Y toward +X (inside the room toward floor & desk)
     sunbeamGroup.rotation.z = 0.78;
     sunbeamGroup.rotation.y = 0.12;
     scene.add(sunbeamGroup);
 
-    const beamGeo = new THREE.PlaneGeometry(1.75, 3.35);
-    [-0.24, 0, 0.24].forEach((offsetX) => {
-      const beamLayer = new THREE.Mesh(beamGeo, sunbeamMat);
-      beamLayer.position.set(offsetX, -1.62, 0);
-      beamLayer.rotation.y = Math.PI / 2;
-      sunbeamGroup.add(beamLayer);
-    });
+    const beamMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.68, 1.06, 3.3, 28, 1, true),
+      sunbeamMat
+    );
+    beamMesh.position.set(0, -1.62, 0);
+    beamMesh.scale.set(0.64, 1, 1.24);
+    sunbeamGroup.add(beamMesh);
 
     const sunFloorMat = new THREE.MeshBasicMaterial({
       map: sunFloorTex,
       color: "#fef08a",
       transparent: true,
-      opacity: 0.34,
+      opacity: 0.15,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
@@ -2337,6 +2385,30 @@ export function WorkspaceScene() {
       cssDirty = true;
     };
 
+    const tmpAmbColor = new THREE.Color();
+    const tmpKeyColor = new THREE.Color();
+    const tmpWinColor = new THREE.Color();
+    const tmpSkyColor = new THREE.Color();
+    const tmpBeamColor = new THREE.Color();
+    const tmpFogColor = new THREE.Color();
+    const dayAmbCol = new THREE.Color("#dbeafe");
+    const aftAmbCol = new THREE.Color("#fed7aa");
+    const nightAmbCol = new THREE.Color("#b8cce0");
+    const dayKeyCol = new THREE.Color("#fffbeb");
+    const aftKeyCol = new THREE.Color("#fdba74");
+    const nightKeyCol = new THREE.Color("#fff7ed");
+    const dayWinCol = new THREE.Color("#fff3c4");
+    const aftWinCol = new THREE.Color("#fb923c");
+    const nightWinCol = new THREE.Color("#bae6fd");
+    const daySkyCol = new THREE.Color("#7dd3fc");
+    const aftSkyCol = new THREE.Color("#fb923c");
+    const nightSkyCol = new THREE.Color("#0b1120");
+    const dayBeamCol = new THREE.Color("#fef08a");
+    const aftBeamCol = new THREE.Color("#fdba74");
+    const dayFogCol = new THREE.Color("#111827");
+    const aftFogCol = new THREE.Color("#1f1621");
+    const nightFogCol = new THREE.Color("#0b0c14");
+
     const animate = () => {
       if (document.hidden) {
         rafId = requestAnimationFrame(animate);
@@ -2349,57 +2421,82 @@ export function WorkspaceScene() {
       const elapsed = clock.getElapsedTime();
       const cfg = rigConfigRef.current;
 
-      // Toggleable Long Wall Light Bar
+      // Toggleable Long Wall Light Bar (smooth transition)
       const lightActive = wallLightOnRef.current;
-      wallWashLight.intensity = lightActive ? 5.8 : 0;
+      wallWashLight.intensity +=
+        ((lightActive ? 5.8 : 0) - wallWashLight.intensity) * 0.14;
       wallLightTubeMat.color.set(lightActive ? "#fffbeb" : "#334155");
 
-      // Time-of-Day atmosphere (Day / Afternoon / Night) + Window Sunbeam
-      const tod = timeOfDayRef.current;
-      if (tod === "day") {
-        ambientLight.intensity = 0.66;
-        ambientLight.color.set("#dbeafe");
-        keyLight.intensity = 1.65;
-        keyLight.color.set("#fffbeb");
-        windowMoonLight.color.set("#fff3c4");
-        windowMoonLight.intensity = 1.2 + curtainOpenCurrent * 7.6;
-        windowSkyMat.color.set("#7dd3fc");
-        sunbeamMat.color.set("#fef08a");
-        sunbeamMat.opacity = 0.42 * curtainOpenCurrent;
-        sunFloorMat.color.set("#fef08a");
-        sunFloorMat.opacity = 0.24 * curtainOpenCurrent;
-        sunbeamGroup.visible = curtainOpenCurrent > 0.03;
-        sunFloorPatch.visible = curtainOpenCurrent > 0.03;
-        points.visible = false;
-        if (scene.fog instanceof THREE.FogExp2) scene.fog.color.set("#111827");
-      } else if (tod === "afternoon") {
-        ambientLight.intensity = 0.42;
-        ambientLight.color.set("#fed7aa");
-        keyLight.intensity = 1.28;
-        keyLight.color.set("#fdba74");
-        windowMoonLight.color.set("#fb923c");
-        windowMoonLight.intensity = 1.0 + curtainOpenCurrent * 5.6;
-        windowSkyMat.color.set("#fb923c");
-        sunbeamMat.color.set("#fdba74");
-        sunbeamMat.opacity = 0.34 * curtainOpenCurrent;
-        sunFloorMat.color.set("#fdba74");
-        sunFloorMat.opacity = 0.2 * curtainOpenCurrent;
-        sunbeamGroup.visible = curtainOpenCurrent > 0.03;
-        sunFloorPatch.visible = curtainOpenCurrent > 0.03;
-        points.visible = false;
-        if (scene.fog instanceof THREE.FogExp2) scene.fog.color.set("#1f1621");
+      // Time-of-Day atmosphere (UTC+7 Auto or Manual) with gradual color & intensity transitions
+      const modeSel = timeModeRef.current;
+      let dayW = 0;
+      let aftW = 0;
+      let nightW = 0;
+      if (modeSel === "auto") {
+        const w = getUtc7TimeWeights();
+        dayW = w.dayW;
+        aftW = w.aftW;
+        nightW = w.nightW;
+      } else if (modeSel === "day") {
+        dayW = 1;
+      } else if (modeSel === "afternoon") {
+        aftW = 1;
       } else {
-        ambientLight.intensity = 0.24;
-        ambientLight.color.set("#b8cce0");
-        keyLight.intensity = 1.15;
-        keyLight.color.set("#fff7ed");
-        windowMoonLight.color.set("#bae6fd");
-        windowMoonLight.intensity = 1.0 + curtainOpenCurrent * 3.6;
-        windowSkyMat.color.set("#0b1120");
-        sunbeamGroup.visible = false;
-        sunFloorPatch.visible = false;
-        points.visible = true;
-        if (scene.fog instanceof THREE.FogExp2) scene.fog.color.set("#0b0c14");
+        nightW = 1;
+      }
+
+      const blend3 = (
+        out: THREE.Color,
+        c1: THREE.Color,
+        c2: THREE.Color,
+        c3: THREE.Color
+      ) =>
+        out.setRGB(
+          c1.r * dayW + c2.r * aftW + c3.r * nightW,
+          c1.g * dayW + c2.g * aftW + c3.g * nightW,
+          c1.b * dayW + c2.b * aftW + c3.b * nightW
+        );
+
+      blend3(tmpAmbColor, dayAmbCol, aftAmbCol, nightAmbCol);
+      blend3(tmpKeyColor, dayKeyCol, aftKeyCol, nightKeyCol);
+      blend3(tmpWinColor, dayWinCol, aftWinCol, nightWinCol);
+      blend3(tmpSkyColor, daySkyCol, aftSkyCol, nightSkyCol);
+      blend3(tmpFogColor, dayFogCol, aftFogCol, nightFogCol);
+
+      const sunWeight = dayW + aftW;
+      if (sunWeight > 0.001) {
+        tmpBeamColor.copy(dayBeamCol).lerp(aftBeamCol, aftW / sunWeight);
+      }
+
+      const targetAmbInt = dayW * 0.64 + aftW * 0.42 + nightW * 0.24;
+      const targetKeyInt = dayW * 1.55 + aftW * 1.28 + nightW * 1.15;
+      const targetWinInt =
+        1.0 + curtainOpenCurrent * (dayW * 6.8 + aftW * 5.2 + nightW * 3.6);
+      const targetBeamOp =
+        curtainOpenCurrent * (dayW * 0.14 + aftW * 0.11);
+      const targetFloorOp =
+        curtainOpenCurrent * (dayW * 0.15 + aftW * 0.11);
+
+      const lerpRate = 0.05;
+      ambientLight.color.lerp(tmpAmbColor, lerpRate);
+      ambientLight.intensity += (targetAmbInt - ambientLight.intensity) * lerpRate;
+      keyLight.color.lerp(tmpKeyColor, lerpRate);
+      keyLight.intensity += (targetKeyInt - keyLight.intensity) * lerpRate;
+      windowMoonLight.color.lerp(tmpWinColor, lerpRate);
+      windowMoonLight.intensity +=
+        (targetWinInt - windowMoonLight.intensity) * lerpRate;
+      windowSkyMat.color.lerp(tmpSkyColor, lerpRate);
+      sunbeamUniforms.uColor.value.lerp(tmpBeamColor, lerpRate);
+      sunbeamUniforms.uOpacity.value +=
+        (targetBeamOp - sunbeamUniforms.uOpacity.value) * lerpRate;
+      sunFloorMat.color.lerp(tmpBeamColor, lerpRate);
+      sunFloorMat.opacity += (targetFloorOp - sunFloorMat.opacity) * lerpRate;
+      sunbeamGroup.visible = sunbeamUniforms.uOpacity.value > 0.004;
+      sunFloorPatch.visible = sunFloorMat.opacity > 0.004;
+      (points.material as THREE.PointsMaterial).opacity = 0.42 * nightW;
+      points.visible = nightW > 0.05;
+      if (scene.fog instanceof THREE.FogExp2) {
+        scene.fog.color.lerp(tmpFogColor, lerpRate);
       }
 
       if (Math.abs(curtainOpenCurrent - curtainOpenTarget) > 0.001) {
@@ -2609,7 +2706,6 @@ export function WorkspaceScene() {
         (m.material as THREE.Material).dispose()
       );
       standeeMat.dispose();
-      sunbeamTex.dispose();
       sunFloorTex.dispose();
       sunbeamMat.dispose();
       sunFloorMat.dispose();
@@ -2629,30 +2725,39 @@ export function WorkspaceScene() {
     };
   }, [locale]);
 
-  const nextTimeOfDay = () =>
-    setTimeOfDay((prev) =>
-      prev === "day" ? "afternoon" : prev === "afternoon" ? "night" : "day"
+  const activePhase: TimeOfDay = timeMode === "auto" ? autoPhase : timeMode;
+
+  const nextTimeMode = () =>
+    setTimeMode((prev) =>
+      prev === "auto"
+        ? "day"
+        : prev === "day"
+          ? "afternoon"
+          : prev === "afternoon"
+            ? "night"
+            : "auto"
     );
 
-  const timeOfDayLabel =
+  const phaseText =
     locale === "vi"
-      ? timeOfDay === "day"
+      ? activePhase === "day"
         ? "Sáng"
-        : timeOfDay === "afternoon"
+        : activePhase === "afternoon"
           ? "Chiều"
           : "Tối"
-      : timeOfDay === "day"
+      : activePhase === "day"
         ? "Day"
-        : timeOfDay === "afternoon"
+        : activePhase === "afternoon"
           ? "Afternoon"
           : "Night";
+  const timeOfDayLabel = timeMode === "auto" ? `Auto · ${phaseText}` : phaseText;
 
   return (
     <div
-      className={`relative w-screen h-screen overflow-hidden transition-colors duration-700 ${
-        timeOfDay === "day"
+      className={`relative w-screen h-screen overflow-hidden transition-colors duration-1000 ${
+        activePhase === "day"
           ? "bg-[#111827]"
-          : timeOfDay === "afternoon"
+          : activePhase === "afternoon"
             ? "bg-[#1f1621]"
             : "bg-[#0b0c14]"
       }`}
@@ -2813,17 +2918,17 @@ export function WorkspaceScene() {
 
             <button
               type="button"
-              onClick={nextTimeOfDay}
+              onClick={nextTimeMode}
               title={
                 locale === "vi"
-                  ? "Đổi không gian: Sáng / Chiều / Tối"
-                  : "Switch Time: Day / Afternoon / Night"
+                  ? "Đổi không gian: Auto (UTC+7) / Sáng / Chiều / Tối"
+                  : "Switch Time: Auto (UTC+7) / Day / Afternoon / Night"
               }
               className="inline-flex items-center gap-1.5 rounded-full glass-panel hover:border-lavender/45 px-3 py-2 font-mono text-xs text-light transition-all cursor-pointer"
             >
-              {timeOfDay === "day" ? (
+              {activePhase === "day" ? (
                 <Sun className="h-3.5 w-3.5 text-amber-300" />
-              ) : timeOfDay === "afternoon" ? (
+              ) : activePhase === "afternoon" ? (
                 <Sunset className="h-3.5 w-3.5 text-orange-400" />
               ) : (
                 <Moon className="h-3.5 w-3.5 text-spectral" />
