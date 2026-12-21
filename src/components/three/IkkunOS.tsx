@@ -43,6 +43,7 @@ interface IkkunOSProps {
   variant?: "main" | "laptop";
   deviceLabel?: string;
   isFocused: boolean;
+  mobileMode?: boolean;
   rigConfig: RigConfig;
   onFocusMonitor: () => void;
   onToggleLocale: () => void;
@@ -83,11 +84,12 @@ export function IkkunOS({
   variant = "main",
   deviceLabel = "IKKUN.OS",
   isFocused,
+  mobileMode = false,
   rigConfig,
   onFocusMonitor,
   onToggleLocale,
 }: IkkunOSProps) {
-  const [booted, setBooted] = useState(false);
+  const [booted, setBooted] = useState(mobileMode);
   const [isShutdown, setIsShutdown] = useState(false);
   const [bootNonce, setBootNonce] = useState(0);
   const [activeApp, setActiveApp] = useState<AppId | null>(null);
@@ -390,7 +392,9 @@ export function IkkunOS({
             : rigConfig.mainWallpaper
         }
         alt=""
-        className="absolute inset-0 w-full h-full object-fill pointer-events-none"
+        className={`absolute inset-0 w-full h-full pointer-events-none ${
+          mobileMode ? "object-cover" : "object-fill"
+        }`}
       />
 
       {/* Shutdown Overlay */}
@@ -458,12 +462,21 @@ export function IkkunOS({
       {/* Desktop Workspace */}
       <div
         onClick={() => setStartMenuOpen(false)}
-        className={`relative z-10 flex-1 overflow-hidden ${activeApp && isMaximized ? "p-2 flex flex-col" : "p-5 flex gap-5"
-          }`}
+        className={`relative z-10 flex-1 overflow-hidden ${
+          activeApp && (isMaximized || mobileMode)
+            ? "p-2 flex flex-col"
+            : "p-4 sm:p-5 flex gap-5"
+        }`}
       >
         {/* Windows Desktop Shortcut Icons Grid */}
-        {!(activeApp && isMaximized) && (
-          <div className="grid grid-flow-col grid-rows-4 auto-rows-max items-start content-start self-start gap-3 shrink-0">
+        {!(activeApp && (isMaximized || mobileMode)) && (
+          <div
+            className={
+              mobileMode
+                ? "grid grid-cols-3 gap-3 content-start items-start self-start w-full"
+                : "grid grid-flow-col grid-rows-4 auto-rows-max items-start content-start self-start gap-3 shrink-0"
+            }
+          >
             {desktopIcons.map((item) => {
               const IconComp = typeof item.icon === "string" ? null : item.icon;
               const imgSrc =
@@ -1139,7 +1152,7 @@ export function IkkunOS({
       {startMenuOpen && (
         <div
           onClick={(e) => e.stopPropagation()}
-          className="absolute bottom-14 left-4 z-30 w-[380px] rounded-2xl bg-[#0e1222]/98 border border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.85)] overflow-hidden"
+          className="absolute bottom-14 left-3 sm:left-4 z-30 w-[calc(100vw-1.5rem)] max-w-[380px] rounded-2xl bg-[#0e1222]/98 border border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.85)] overflow-hidden"
         >
           <div className="p-4 border-b border-white/10">
             <div className="font-mono text-[11px] uppercase tracking-wider text-[#94a3b8] mb-3">

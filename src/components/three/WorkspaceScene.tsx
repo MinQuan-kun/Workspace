@@ -80,6 +80,7 @@ export function WorkspaceScene() {
   const mountRef = useRef<HTMLDivElement | null>(null);
 
   const [cameraMode, setCameraMode] = useState<CameraMode>("room");
+  const [isMobileView, setIsMobileView] = useState(false);
   const [rigConfig, setRigConfig] = useState<RigConfig>(DEFAULT_RIG_CONFIG);
   const [devOpen, setDevOpen] = useState(false);
   const [osContainer, setOsContainer] = useState<HTMLDivElement | null>(null);
@@ -108,8 +109,26 @@ export function WorkspaceScene() {
   const laptopOsMountElRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    const syncViewport = () => {
+      setIsMobileView(window.innerWidth < 768);
+    };
+    syncViewport();
+    window.addEventListener("resize", syncViewport);
+    return () => window.removeEventListener("resize", syncViewport);
+  }, []);
+
+  useEffect(() => {
     isLoadingRef.current = isLoading;
   }, [isLoading]);
+
+  useEffect(() => {
+    const syncViewport = () => {
+      setIsMobileView(window.innerWidth < 768);
+    };
+    syncViewport();
+    window.addEventListener("resize", syncViewport);
+    return () => window.removeEventListener("resize", syncViewport);
+  }, []);
 
   useEffect(() => {
     const id = setTimeout(() => {
@@ -144,6 +163,15 @@ export function WorkspaceScene() {
   }, []);
 
   useEffect(() => {
+    const syncViewport = () => {
+      setIsMobileView(window.innerWidth < 768);
+    };
+    syncViewport();
+    window.addEventListener("resize", syncViewport);
+    return () => window.removeEventListener("resize", syncViewport);
+  }, []);
+
+  useEffect(() => {
     if (cameraModeRef.current !== "room" && cameraMode === "room") {
       returningToRoomRef.current = true;
     }
@@ -159,25 +187,44 @@ export function WorkspaceScene() {
 
     if (webglElRef.current && cssElRef.current) {
       const inScreen = cameraMode === "monitor" || cameraMode === "laptop";
+      const use3DScreen = inScreen && !isMobileView;
       webglElRef.current.style.pointerEvents = inScreen ? "none" : "auto";
-      cssElRef.current.style.pointerEvents = inScreen ? "auto" : "none";
+      cssElRef.current.style.pointerEvents = use3DScreen ? "auto" : "none";
       cssElRef.current.scrollLeft = 0;
       cssElRef.current.scrollTop = 0;
     }
     if (osMountElRef.current) {
       osMountElRef.current.style.pointerEvents =
-        cameraMode === "monitor" ? "auto" : "none";
+        cameraMode === "monitor" && !isMobileView ? "auto" : "none";
     }
     if (laptopOsMountElRef.current) {
       laptopOsMountElRef.current.style.pointerEvents =
-        cameraMode === "laptop" ? "auto" : "none";
+        cameraMode === "laptop" && !isMobileView ? "auto" : "none";
     }
-  }, [cameraMode]);
+  }, [cameraMode, isMobileView]);
+
+  useEffect(() => {
+    const syncViewport = () => {
+      setIsMobileView(window.innerWidth < 768);
+    };
+    syncViewport();
+    window.addEventListener("resize", syncViewport);
+    return () => window.removeEventListener("resize", syncViewport);
+  }, []);
 
   useEffect(() => {
     rigConfigRef.current = rigConfig;
     soundEngine.enabled = rigConfig.soundEnabled;
   }, [rigConfig]);
+
+  useEffect(() => {
+    const syncViewport = () => {
+      setIsMobileView(window.innerWidth < 768);
+    };
+    syncViewport();
+    window.addEventListener("resize", syncViewport);
+    return () => window.removeEventListener("resize", syncViewport);
+  }, []);
 
   useEffect(() => {
     const container = mountRef.current;
@@ -721,6 +768,7 @@ export function WorkspaceScene() {
       );
     };
     const onWindowPointerMove = (e: PointerEvent) => {
+      if (e.pointerType === "touch" || window.innerWidth < 768) return;
       const mode = cameraModeRef.current;
       if (mode !== "monitor" && mode !== "laptop") return;
       if (e.buttons !== 0 || Date.now() - lastHoverEnterRef.current < 850) {
@@ -2049,12 +2097,70 @@ export function WorkspaceScene() {
           laptopOsContainer
         )}
 
+      {/* Mobile Fullscreen Touch OS Overlay (bypasses CSS3D matrix3d touch bugs on phones) */}
+      {isMobileView && cameraMode !== "room" && (
+        <div
+          data-workspace-hud="true"
+          className="fixed inset-0 z-40 flex flex-col bg-[#080910]"
+        >
+          <div className="h-11 px-3 bg-[#0d1020] border-b border-white/10 flex items-center justify-between shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                lastHoverExitRef.current = Date.now();
+                hasEnteredMonitorRef.current = false;
+                setCameraMode("room");
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full bg-white/10 hover:bg-white/15 px-3 py-1.5 font-mono text-xs text-light cursor-pointer"
+            >
+              <ArrowLeft className="h-3.5 w-3.5 text-spectral" />
+              <span>{locale === "vi" ? "Thoát màn hình" : "Exit 3D"}</span>
+            </button>
+            <div className="flex items-center gap-2">
+              <span className="font-mono text-[11px] text-spectral uppercase tracking-wider">
+                {cameraMode === "laptop" ? "NITRO V15" : "IKKUN.OS"}
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  updateRig({ soundEnabled: !rigConfig.soundEnabled })
+                }
+                title="Toggle Sound SFX"
+                className="h-8 w-8 rounded-full bg-white/10 flex items-center justify-center text-light cursor-pointer"
+              >
+                {rigConfig.soundEnabled ? (
+                  <Volume2 className="h-4 w-4 text-spectral" />
+                ) : (
+                  <VolumeX className="h-4 w-4 text-muted" />
+                )}
+              </button>
+            </div>
+          </div>
+          <div className="flex-1 min-h-0">
+            <IkkunOS
+              locale={locale}
+              variant={cameraMode === "laptop" ? "laptop" : "main"}
+              deviceLabel={cameraMode === "laptop" ? "NITRO V15" : "IKKUN.OS"}
+              isFocused={true}
+              mobileMode={true}
+              rigConfig={rigConfig}
+              onFocusMonitor={() => {}}
+              onToggleLocale={() => {
+                const nextLocale = locale === "en" ? "vi" : "en";
+                window.location.href = `/${nextLocale}/3d`;
+              }}
+            />
+          </div>
+        </div>
+      )}
+
       {/* Top HUD Controls (moves to left when zoomed into a screen so top-right window buttons are never blocked) */}
-      <div
-        data-workspace-hud="true"
-        className={`pointer-events-none fixed top-0 inset-x-0 z-30 p-4 sm:p-6 flex items-center gap-3 ${cameraMode === "room" ? "justify-end" : "justify-start"
-          }`}
-      >
+      {!(isMobileView && cameraMode !== "room") && (
+        <div
+          data-workspace-hud="true"
+          className={`pointer-events-none fixed top-0 inset-x-0 z-30 p-4 sm:p-6 flex items-center gap-3 ${cameraMode === "room" ? "justify-end" : "justify-start"
+            }`}
+        >
         <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-2">
           {cameraMode !== "room" && (
             <button
@@ -2098,7 +2204,8 @@ export function WorkspaceScene() {
             </button>
           )}
         </div>
-      </div>
+        </div>
+      )}
 
       {IS_DEV_MODE && devOpen && (
         <DevStudioDrawer
