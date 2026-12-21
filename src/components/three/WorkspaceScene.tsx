@@ -178,6 +178,34 @@ function createWoodDeskTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+function createWallPlasterTexture(): THREE.CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d")!;
+
+  ctx.fillStyle = "#6792a3";
+  ctx.fillRect(0, 0, size, size);
+
+  for (let i = 0; i < 3600; i++) {
+    const rx = Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1;
+    const ry = Math.abs(Math.sin(i * 78.233) * 43758.5453) % 1;
+    const x = Math.floor(rx * size);
+    const y = Math.floor(ry * size);
+    ctx.fillStyle =
+      i % 2 === 0 ? "rgba(255,255,255,0.03)" : "rgba(15,23,42,0.04)";
+    ctx.fillRect(x, y, 2, 2);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(4, 3);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 export function WorkspaceScene() {
   const locale = (useLocale() === "vi" ? "vi" : "en") as "en" | "vi";
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -394,7 +422,7 @@ export function WorkspaceScene() {
       0.04
     ).texture;
     scene.environment = envTexture;
-    scene.environmentIntensity = 0.4;
+    scene.environmentIntensity = 0.22;
 
     const cssRenderer = new CSS3DRenderer();
     cssRenderer.setSize(width, height);
@@ -423,19 +451,19 @@ export function WorkspaceScene() {
     controls.minAzimuthAngle = -Math.PI / 2.2;
     controls.maxAzimuthAngle = Math.PI / 2.2;
 
-    // Balanced Room Lighting (no lamp glow / spotlight effects)
-    const ambientLight = new THREE.AmbientLight("#c4b5fd", 0.55);
+    // Realistic Multi-Point Room Lighting (clear bright/dark contrast)
+    const ambientLight = new THREE.AmbientLight("#b8cce0", 0.24);
     scene.add(ambientLight);
 
-    const keyLight = new THREE.DirectionalLight("#fff8f0", 1.45);
-    keyLight.position.set(2.2, 5.0, 4.2);
+    const keyLight = new THREE.DirectionalLight("#fff7ed", 1.15);
+    keyLight.position.set(2.4, 5.2, 4.4);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(isMobile ? 512 : 1024, isMobile ? 512 : 1024);
     keyLight.shadow.bias = -0.0004;
     scene.add(keyLight);
 
-    const pcInternalLight = new THREE.PointLight("#a78bfa", 2.8, 3.2);
-    pcInternalLight.position.set(-1.72, 1.15 + DESK_Y_OFFSET, -0.2);
+    const pcInternalLight = new THREE.PointLight("#a78bfa", 2.4, 3.0);
+    pcInternalLight.position.set(-1.72, 1.35 + DESK_Y_OFFSET, -0.2);
     scene.add(pcInternalLight);
 
     setLoadingProgress(50);
@@ -475,9 +503,10 @@ export function WorkspaceScene() {
     floor.receiveShadow = true;
     scene.add(floor);
 
+    const wallPlasterTex = createWallPlasterTexture();
     const wallMat = new THREE.MeshStandardMaterial({
-      color: "#5b8494",
-      roughness: 0.85,
+      map: wallPlasterTex,
+      roughness: 0.92,
       metalness: 0.02,
       side: THREE.DoubleSide,
     });
@@ -497,6 +526,40 @@ export function WorkspaceScene() {
     leftWall.receiveShadow = true;
     scene.add(leftWall);
 
+    // Architectural Top Wall Cap & Baseboard Trim for realistic depth
+    const wallTrimMat = new THREE.MeshStandardMaterial({
+      color: "#384b5c",
+      roughness: 0.65,
+      metalness: 0.12,
+    });
+    const backCap = new THREE.Mesh(
+      new THREE.BoxGeometry(cubeWidthX + 0.02, 0.05, wallThick + 0.04),
+      wallTrimMat
+    );
+    backCap.position.set(cubeCenterX, wallHeight + 0.025, -1.45 - wallThick / 2);
+    scene.add(backCap);
+
+    const leftCap = new THREE.Mesh(
+      new THREE.BoxGeometry(wallThick + 0.04, 0.05, cubeDepthZ + 0.02),
+      wallTrimMat
+    );
+    leftCap.position.set(-3.0 - wallThick / 2, wallHeight + 0.025, cubeCenterZ);
+    scene.add(leftCap);
+
+    const backBaseboard = new THREE.Mesh(
+      new THREE.BoxGeometry(cubeWidthX, 0.09, 0.025),
+      wallTrimMat
+    );
+    backBaseboard.position.set(cubeCenterX, 0.045, -1.438);
+    scene.add(backBaseboard);
+
+    const leftBaseboard = new THREE.Mesh(
+      new THREE.BoxGeometry(0.025, 0.09, cubeDepthZ),
+      wallTrimMat
+    );
+    leftBaseboard.position.set(-2.988, 0.045, cubeCenterZ);
+    scene.add(leftBaseboard);
+
     // PBR Materials & Procedural Textures
     const darkMetalMat = new THREE.MeshStandardMaterial({
       color: "#12141e",
@@ -510,20 +573,93 @@ export function WorkspaceScene() {
     });
     const accentBasicMat = new THREE.MeshBasicMaterial({ color: "#7856c9" });
 
-    // Subtle LED Trim Along Top & Corner of the 3-Sided Cube
-    const backLedStrip = new THREE.Mesh(
-      new THREE.BoxGeometry(cubeWidthX - 0.1, 0.045, 0.03),
-      accentBasicMat
-    );
-    backLedStrip.position.set(cubeCenterX, wallHeight - 0.16, -1.435);
-    scene.add(backLedStrip);
+    // Long Linear Wall Light Bar above the Computer Wall (replaces purple strips)
+    const wallLightGroup = new THREE.Group();
+    wallLightGroup.position.set(0.1, 3.45, -1.41);
+    scene.add(wallLightGroup);
 
-    const leftLedStrip = new THREE.Mesh(
-      new THREE.BoxGeometry(0.03, 0.045, cubeDepthZ - 0.1),
-      accentBasicMat
+    const wallLightHousing = new THREE.Mesh(
+      new THREE.BoxGeometry(2.9, 0.055, 0.06),
+      darkMetalMat
     );
-    leftLedStrip.position.set(-2.985, wallHeight - 0.16, cubeCenterZ);
-    scene.add(leftLedStrip);
+    wallLightGroup.add(wallLightHousing);
+
+    const wallLightTube = new THREE.Mesh(
+      new THREE.BoxGeometry(2.82, 0.032, 0.036),
+      new THREE.MeshBasicMaterial({ color: "#fffbeb" })
+    );
+    wallLightTube.position.set(0, -0.018, 0.022);
+    wallLightGroup.add(wallLightTube);
+
+    const wallWashLight = new THREE.PointLight("#fff2d6", 5.8, 6.8, 1.5);
+    wallWashLight.position.set(0.1, 3.25, -1.15);
+    scene.add(wallWashLight);
+
+    // 3D Window on the Left Wall
+    const windowGroup = new THREE.Group();
+    windowGroup.position.set(-2.99, 2.25, 0.92);
+    windowGroup.rotation.y = Math.PI / 2;
+    scene.add(windowGroup);
+
+    const winFrameMat = new THREE.MeshStandardMaterial({
+      color: "#e2e8f0",
+      roughness: 0.45,
+      metalness: 0.08,
+    });
+    const winGlassMat = new THREE.MeshStandardMaterial({
+      color: "#93c5fd",
+      emissive: "#38bdf8",
+      emissiveIntensity: 0.38,
+      roughness: 0.14,
+      metalness: 0.15,
+    });
+    const winW = 1.85;
+    const winH = 1.38;
+
+    const winGlass = new THREE.Mesh(
+      new THREE.PlaneGeometry(winW - 0.12, winH - 0.12),
+      winGlassMat
+    );
+    winGlass.position.z = 0.012;
+    windowGroup.add(winGlass);
+
+    const winTop = new THREE.Mesh(new THREE.BoxGeometry(winW, 0.07, 0.06), winFrameMat);
+    winTop.position.set(0, winH / 2 - 0.035, 0.03);
+    windowGroup.add(winTop);
+
+    const winBot = new THREE.Mesh(new THREE.BoxGeometry(winW + 0.1, 0.07, 0.12), winFrameMat);
+    winBot.position.set(0, -winH / 2 + 0.035, 0.05);
+    winBot.castShadow = true;
+    windowGroup.add(winBot);
+
+    const winL = new THREE.Mesh(new THREE.BoxGeometry(0.07, winH, 0.06), winFrameMat);
+    winL.position.set(-winW / 2 + 0.035, 0, 0.03);
+    windowGroup.add(winL);
+
+    const winR = new THREE.Mesh(new THREE.BoxGeometry(0.07, winH, 0.06), winFrameMat);
+    winR.position.set(winW / 2 - 0.035, 0, 0.03);
+    windowGroup.add(winR);
+
+    const winMullionV = new THREE.Mesh(new THREE.BoxGeometry(0.045, winH - 0.1, 0.04), winFrameMat);
+    winMullionV.position.set(0, 0, 0.028);
+    windowGroup.add(winMullionV);
+
+    const winMullionH = new THREE.Mesh(new THREE.BoxGeometry(winW - 0.1, 0.045, 0.04), winFrameMat);
+    winMullionH.position.set(0, 0.16, 0.028);
+    windowGroup.add(winMullionH);
+
+    const windowMoonLight = new THREE.SpotLight(
+      "#bae6fd",
+      4.6,
+      7.2,
+      Math.PI / 3.1,
+      0.72,
+      1.3
+    );
+    windowMoonLight.position.set(-2.75, 2.3, 0.92);
+    windowMoonLight.target.position.set(0.3, 0.35, 0.45);
+    scene.add(windowMoonLight);
+    scene.add(windowMoonLight.target);
 
     // LoadingManager tracks ALL glTF models + textures before hiding Loading3DScreen
     let assetsReady = false;
@@ -1445,7 +1581,7 @@ export function WorkspaceScene() {
       }
     );
 
-    // Load Gaming PC Case GLB
+    // Load Gaming PC Case GLB (recolored to Tecware Nexus M White & raised level with main monitor)
     gltfLoader.load(
       "/models/pc-case.glb",
       (gltf) => {
@@ -1454,7 +1590,8 @@ export function WorkspaceScene() {
         pcModel.updateMatrixWorld(true);
         const rawBox = new THREE.Box3().setFromObject(pcModel);
         const rawHeight = rawBox.getSize(new THREE.Vector3()).y || 1;
-        pcModel.scale.setScalar(0.85 / rawHeight);
+        // Scale so chassis roof (approx 78% of full height including rear WiFi antennas) aligns with VSP monitor top (~1.20 above desk)
+        pcModel.scale.setScalar(1.48 / rawHeight);
         pcModel.updateMatrixWorld(true);
 
         const finalBox = new THREE.Box3().setFromObject(pcModel);
@@ -1463,7 +1600,60 @@ export function WorkspaceScene() {
         pcModel.position.z -= center.z;
         pcModel.position.y -= finalBox.min.y;
 
-        applyMatteFinish(pcModel, 0.84, 0.12, 0.16);
+        pcModel.traverse((child) => {
+          const mesh = child as THREE.Mesh;
+          if (!mesh.isMesh) return;
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          const mats = Array.isArray(mesh.material)
+            ? mesh.material
+            : [mesh.material];
+          for (const mat of mats) {
+            if (!mat) continue;
+            const std = mat as THREE.MeshStandardMaterial;
+            if (std.transparent && std.opacity < 0.95) continue;
+            const hasEmissive =
+              Boolean(std.emissiveMap) ||
+              (std.emissive && std.emissive.getHex() !== 0x000000);
+            std.roughnessMap = null;
+            std.metalnessMap = null;
+            std.roughness = 0.56;
+            std.metalness = 0.06;
+            std.envMapIntensity = 0.22;
+            // Recolor non-emissive exterior chassis to clean Tecware Nexus M white
+            if (!hasEmissive) {
+              std.map = null;
+              std.color.setHex(0xeef2f6);
+            }
+            std.needsUpdate = true;
+          }
+        });
+
+        // Place Tecware Nexus M top magnetic black mesh filter & front-top I/O bar flush on chassis roof
+        const fittedBox = new THREE.Box3().setFromObject(pcModel);
+        const pcSize = fittedBox.getSize(new THREE.Vector3());
+        const chassisRoofY = fittedBox.min.y + pcSize.y * 0.785;
+        const topDustFilter = new THREE.Mesh(
+          new THREE.BoxGeometry(pcSize.x * 0.62, 0.008, pcSize.z * 0.58),
+          new THREE.MeshStandardMaterial({
+            color: "#1e2430",
+            roughness: 0.85,
+            metalness: 0.1,
+          })
+        );
+        topDustFilter.position.set(0, chassisRoofY + 0.004, -pcSize.z * 0.04);
+        pcGroup.add(topDustFilter);
+
+        const frontIoBar = new THREE.Mesh(
+          new THREE.BoxGeometry(pcSize.x * 0.84, 0.008, 0.036),
+          new THREE.MeshStandardMaterial({
+            color: "#cbd5e1",
+            roughness: 0.45,
+            metalness: 0.2,
+          })
+        );
+        frontIoBar.position.set(0, chassisRoofY + 0.004, pcSize.z * 0.4);
+        pcGroup.add(frontIoBar);
 
         pcGroup.add(pcModel);
       },
@@ -1670,7 +1860,7 @@ export function WorkspaceScene() {
 
     // CYBERPUNK PC CASE ON THE LEFT (closer to back wall & monitor)
     const pcGroup = new THREE.Group();
-    pcGroup.position.set(-1.38, DESK_TOP_Y, -0.72);
+    pcGroup.position.set(-1.44, DESK_TOP_Y, -0.72);
     pcGroup.rotation.y = 0.16;
     scene.add(pcGroup);
 
@@ -2163,6 +2353,7 @@ export function WorkspaceScene() {
       feltTex.dispose();
       woodDeskTex.dispose();
       marbleFloorTex.dispose();
+      wallPlasterTex.dispose();
       vspBadgeTex.dispose();
       alarmClockTex.dispose();
       wallPosterBgTex.dispose();
