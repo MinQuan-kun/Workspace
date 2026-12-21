@@ -518,13 +518,43 @@ export function WorkspaceScene() {
     backWall.receiveShadow = true;
     scene.add(backWall);
 
-    const leftWall = new THREE.Mesh(
-      new THREE.BoxGeometry(wallThick, wallHeight, cubeDepthZ),
-      wallMat
+    const winHoleMinY = 1.62;
+    const winHoleMaxY = 2.88;
+    const winHoleMinZ = 0.055;
+    const winHoleMaxZ = 1.785;
+    const leftWallZMin = cubeCenterZ - cubeDepthZ / 2;
+    const leftWallZMax = cubeCenterZ + cubeDepthZ / 2;
+
+    const addLeftWallPart = (w: number, h: number, d: number, y: number, z: number) => {
+      const part = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
+      part.position.set(-3.0 - wallThick / 2, y, z);
+      part.receiveShadow = true;
+      scene.add(part);
+    };
+    // Bottom & top spans of left wall around transparent window opening
+    addLeftWallPart(wallThick, winHoleMinY, cubeDepthZ, winHoleMinY / 2, cubeCenterZ);
+    addLeftWallPart(
+      wallThick,
+      wallHeight - winHoleMaxY,
+      cubeDepthZ,
+      winHoleMaxY + (wallHeight - winHoleMaxY) / 2,
+      cubeCenterZ
     );
-    leftWall.position.set(-3.0 - wallThick / 2, wallHeight / 2, cubeCenterZ);
-    leftWall.receiveShadow = true;
-    scene.add(leftWall);
+    // Back & front spans of left wall beside window opening
+    addLeftWallPart(
+      wallThick,
+      winHoleMaxY - winHoleMinY,
+      winHoleMinZ - leftWallZMin,
+      (winHoleMinY + winHoleMaxY) / 2,
+      (leftWallZMin + winHoleMinZ) / 2
+    );
+    addLeftWallPart(
+      wallThick,
+      winHoleMaxY - winHoleMinY,
+      leftWallZMax - winHoleMaxZ,
+      (winHoleMinY + winHoleMaxY) / 2,
+      (winHoleMaxZ + leftWallZMax) / 2
+    );
 
     // Architectural Top Wall Cap & Baseboard Trim for realistic depth
     const wallTrimMat = new THREE.MeshStandardMaterial({
@@ -607,11 +637,15 @@ export function WorkspaceScene() {
       metalness: 0.08,
     });
     const winGlassMat = new THREE.MeshStandardMaterial({
-      color: "#93c5fd",
-      emissive: "#38bdf8",
-      emissiveIntensity: 0.38,
-      roughness: 0.14,
-      metalness: 0.15,
+      color: "#bae6fd",
+      emissive: "#7dd3fc",
+      emissiveIntensity: 0.08,
+      transparent: true,
+      opacity: 0.22,
+      roughness: 0.08,
+      metalness: 0.24,
+      depthWrite: false,
+      side: THREE.DoubleSide,
     });
     const winW = 1.85;
     const winH = 1.38;
@@ -620,33 +654,97 @@ export function WorkspaceScene() {
       new THREE.PlaneGeometry(winW - 0.12, winH - 0.12),
       winGlassMat
     );
-    winGlass.position.z = 0.012;
+    winGlass.position.z = -0.05;
     windowGroup.add(winGlass);
 
-    const winTop = new THREE.Mesh(new THREE.BoxGeometry(winW, 0.07, 0.06), winFrameMat);
-    winTop.position.set(0, winH / 2 - 0.035, 0.03);
+    const winTop = new THREE.Mesh(new THREE.BoxGeometry(winW, 0.07, wallThick + 0.03), winFrameMat);
+    winTop.position.set(0, winH / 2 - 0.035, -0.05);
     windowGroup.add(winTop);
 
-    const winBot = new THREE.Mesh(new THREE.BoxGeometry(winW + 0.1, 0.07, 0.12), winFrameMat);
-    winBot.position.set(0, -winH / 2 + 0.035, 0.05);
+    const winBot = new THREE.Mesh(new THREE.BoxGeometry(winW + 0.1, 0.07, wallThick + 0.08), winFrameMat);
+    winBot.position.set(0, -winH / 2 + 0.035, -0.03);
     winBot.castShadow = true;
     windowGroup.add(winBot);
 
-    const winL = new THREE.Mesh(new THREE.BoxGeometry(0.07, winH, 0.06), winFrameMat);
-    winL.position.set(-winW / 2 + 0.035, 0, 0.03);
+    const winL = new THREE.Mesh(new THREE.BoxGeometry(0.07, winH, wallThick + 0.03), winFrameMat);
+    winL.position.set(-winW / 2 + 0.035, 0, -0.05);
     windowGroup.add(winL);
 
-    const winR = new THREE.Mesh(new THREE.BoxGeometry(0.07, winH, 0.06), winFrameMat);
-    winR.position.set(winW / 2 - 0.035, 0, 0.03);
+    const winR = new THREE.Mesh(new THREE.BoxGeometry(0.07, winH, wallThick + 0.03), winFrameMat);
+    winR.position.set(winW / 2 - 0.035, 0, -0.05);
     windowGroup.add(winR);
 
     const winMullionV = new THREE.Mesh(new THREE.BoxGeometry(0.045, winH - 0.1, 0.04), winFrameMat);
-    winMullionV.position.set(0, 0, 0.028);
+    winMullionV.position.set(0, 0, -0.045);
     windowGroup.add(winMullionV);
 
     const winMullionH = new THREE.Mesh(new THREE.BoxGeometry(winW - 0.1, 0.045, 0.04), winFrameMat);
-    winMullionH.position.set(0, 0.16, 0.028);
+    winMullionH.position.set(0, 0.16, -0.045);
     windowGroup.add(winMullionH);
+
+    // Interactive Horizontal Curtains ("Rèm kéo ngang")
+    const curtainRodY = winH / 2 + 0.11;
+    const curtainRodLen = winW + 0.42;
+    const curtainRod = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.015, 0.015, curtainRodLen, 12),
+      darkMetalMat
+    );
+    curtainRod.rotation.z = Math.PI / 2;
+    curtainRod.position.set(0, curtainRodY, 0.085);
+    windowGroup.add(curtainRod);
+
+    [-curtainRodLen / 2, curtainRodLen / 2].forEach((fx) => {
+      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.028, 12, 12), darkMetalMat);
+      finial.position.set(fx, curtainRodY, 0.085);
+      windowGroup.add(finial);
+    });
+    [-(winW / 2 + 0.1), winW / 2 + 0.1].forEach((bx) => {
+      const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.03, 0.09), darkMetalMat);
+      bracket.position.set(bx, curtainRodY, 0.045);
+      windowGroup.add(bracket);
+    });
+
+    const curtainMat = new THREE.MeshStandardMaterial({
+      color: "#e2e8f0",
+      roughness: 0.88,
+      metalness: 0.02,
+      side: THREE.DoubleSide,
+    });
+    const curtainPanelW = (winW + 0.22) / 2;
+    const curtainH = winH + 0.28;
+    const pleatCount = 6;
+    const pleatW = curtainPanelW / pleatCount;
+
+    const buildCurtainPanel = (dir: 1 | -1) => {
+      const panel = new THREE.Group();
+      panel.position.set(-dir * (winW / 2 + 0.11), curtainRodY - 0.015, 0.085);
+      for (let i = 0; i < pleatCount; i++) {
+        const pleat = new THREE.Mesh(
+          new THREE.BoxGeometry(pleatW * 1.04, curtainH, 0.022),
+          curtainMat
+        );
+        const xOffset = dir * ((i + 0.5) * pleatW);
+        const zWave = i % 2 === 0 ? 0.012 : -0.012;
+        pleat.position.set(xOffset, -curtainH / 2, zWave);
+        pleat.rotation.y = dir * (i % 2 === 0 ? 0.16 : -0.16);
+        pleat.castShadow = true;
+        pleat.receiveShadow = true;
+        panel.add(pleat);
+      }
+      windowGroup.add(panel);
+      return panel;
+    };
+
+    const leftCurtainPanel = buildCurtainPanel(1);
+    const rightCurtainPanel = buildCurtainPanel(-1);
+    let curtainOpenTarget = 0.82;
+    let curtainOpenCurrent = 0.82;
+    const updateCurtainVisuals = (openVal: number) => {
+      const s = 1 - openVal * 0.76;
+      leftCurtainPanel.scale.x = s;
+      rightCurtainPanel.scale.x = s;
+    };
+    updateCurtainVisuals(curtainOpenCurrent);
 
     const windowMoonLight = new THREE.SpotLight(
       "#bae6fd",
@@ -923,13 +1021,47 @@ export function WorkspaceScene() {
     const laptopCamPos = new THREE.Vector3(1.12, 1.15, 0.25);
     const laptopTarget = new THREE.Vector3(1.48, 1.05, -0.44);
 
-    // Click or hover on monitor/laptop in room view -> Focus screen; move off -> Exit
+    // Click or hover on monitor/laptop in room view -> Focus screen; drag/click curtains -> Slide horizontally
     const raycaster = new THREE.Raycaster();
     const pointerDownPos = new THREE.Vector2();
+    let isDraggingCurtain = false;
+    let draggingCurtainSide: "left" | "right" = "left";
+    let dragStartClientX = 0;
+    let dragStartCurtain = curtainOpenTarget;
+    let curtainDidDrag = false;
+
     const onPointerDown = (e: PointerEvent) => {
       pointerDownPos.set(e.clientX, e.clientY);
+      if (cameraModeRef.current !== "room" || isLoadingRef.current) return;
+      const rect = webglRenderer.domElement.getBoundingClientRect();
+      const ndc = new THREE.Vector2(
+        ((e.clientX - rect.left) / rect.width) * 2 - 1,
+        -((e.clientY - rect.top) / rect.height) * 2 + 1
+      );
+      raycaster.setFromCamera(ndc, camera);
+      const hitLeft = raycaster.intersectObject(leftCurtainPanel, true).length > 0;
+      const hitRight =
+        !hitLeft && raycaster.intersectObject(rightCurtainPanel, true).length > 0;
+      if (hitLeft || hitRight) {
+        isDraggingCurtain = true;
+        draggingCurtainSide = hitLeft ? "left" : "right";
+        dragStartClientX = e.clientX;
+        dragStartCurtain = curtainOpenTarget;
+        curtainDidDrag = false;
+        controls.enabled = false;
+        document.body.style.cursor = "ew-resize";
+      }
     };
     const onPointerUp = (e: PointerEvent) => {
+      if (isDraggingCurtain) {
+        if (!curtainDidDrag) {
+          curtainOpenTarget = curtainOpenTarget > 0.5 ? 0 : 0.92;
+        }
+        isDraggingCurtain = false;
+        controls.enabled = true;
+        document.body.style.cursor = "";
+        return;
+      }
       if (
         cameraModeRef.current === "monitor" ||
         cameraModeRef.current === "laptop"
@@ -964,6 +1096,17 @@ export function WorkspaceScene() {
     };
     let lastPointerRayTs = 0;
     const onCanvasPointerMove = (e: PointerEvent) => {
+      if (isDraggingCurtain) {
+        const dx = e.clientX - dragStartClientX;
+        if (Math.abs(dx) > 4) curtainDidDrag = true;
+        const delta = dx / 180;
+        const nextVal =
+          draggingCurtainSide === "left"
+            ? dragStartCurtain - delta
+            : dragStartCurtain + delta;
+        curtainOpenTarget = Math.max(0, Math.min(1, nextVal));
+        return;
+      }
       if (e.pointerType === "touch") return;
       const nowTs = performance.now();
       if (nowTs - lastPointerRayTs < 50) return;
@@ -982,6 +1125,16 @@ export function WorkspaceScene() {
         -((e.clientY - rect.top) / rect.height) * 2 + 1
       );
       raycaster.setFromCamera(ndc, camera);
+      if (
+        raycaster.intersectObject(leftCurtainPanel, true).length > 0 ||
+        raycaster.intersectObject(rightCurtainPanel, true).length > 0
+      ) {
+        document.body.style.cursor = "grab";
+        return;
+      }
+      if (document.body.style.cursor === "grab") {
+        document.body.style.cursor = "";
+      }
       if (raycaster.intersectObject(screenHole, false).length > 0) {
         lastHoverEnterRef.current = Date.now();
         hasEnteredMonitorRef.current = true;
@@ -1078,10 +1231,20 @@ export function WorkspaceScene() {
         }, 260);
       }
     };
+    const onWindowPointerUp = () => {
+      if (!isDraggingCurtain) return;
+      if (!curtainDidDrag) {
+        curtainOpenTarget = curtainOpenTarget > 0.5 ? 0 : 0.92;
+      }
+      isDraggingCurtain = false;
+      controls.enabled = true;
+      document.body.style.cursor = "";
+    };
     webglRenderer.domElement.addEventListener("pointerdown", onPointerDown);
     webglRenderer.domElement.addEventListener("pointerup", onPointerUp);
     webglRenderer.domElement.addEventListener("pointermove", onCanvasPointerMove);
     window.addEventListener("pointermove", onWindowPointerMove);
+    window.addEventListener("pointerup", onWindowPointerUp);
 
     // GAMING LAPTOP ON THE RIGHT (Real Acer Nitro V15 3D Model via GLTFLoader)
     const laptopGroup = new THREE.Group();
@@ -1144,78 +1307,6 @@ export function WorkspaceScene() {
 
     createWallPoster(wallPosterCharTex, 0.68, 0.9, -1.18, 2.38);
     createWallPoster(wallPosterBgTex, 1.08, 0.62, 1.18, 2.38);
-
-    // MANGA / LIGHT NOVEL BOOKSHELF ("Tủ truyện") ON THE LEFT
-    const shelfGroup = new THREE.Group();
-    shelfGroup.position.set(-2.35, 0, -0.92);
-    shelfGroup.rotation.y = 0.22;
-    scene.add(shelfGroup);
-
-    const shelfW = 0.88;
-    const shelfH = 2.05;
-    const shelfD = 0.38;
-
-    const shelfBack = new THREE.Mesh(
-      new THREE.BoxGeometry(shelfW, shelfH, 0.025),
-      darkMetalMat
-    );
-    shelfBack.position.set(0, shelfH / 2, -shelfD / 2);
-    shelfBack.castShadow = true;
-    shelfGroup.add(shelfBack);
-
-    const shelfSideGeo = new THREE.BoxGeometry(0.035, shelfH, shelfD);
-    const shelfL = new THREE.Mesh(shelfSideGeo, darkMetalMat);
-    shelfL.position.set(-shelfW / 2, shelfH / 2, 0);
-    shelfL.castShadow = true;
-    shelfGroup.add(shelfL);
-
-    const shelfR = new THREE.Mesh(shelfSideGeo, darkMetalMat);
-    shelfR.position.set(shelfW / 2, shelfH / 2, 0);
-    shelfR.castShadow = true;
-    shelfGroup.add(shelfR);
-
-    const mangaColors = [
-      "#e2e8f0",
-      "#a78bfa",
-      "#7dd3fc",
-      "#f43f5e",
-      "#38bdf8",
-      "#fbbf24",
-      "#c084fc",
-      "#f8fafc",
-    ];
-    const shelfLevels = [0.04, 0.55, 1.05, 1.55, 2.02];
-    shelfLevels.forEach((sy, levelIdx) => {
-      const plank = new THREE.Mesh(
-        new THREE.BoxGeometry(shelfW, 0.03, shelfD),
-        darkMetalMat
-      );
-      plank.position.set(0, sy, 0);
-      plank.castShadow = true;
-      plank.receiveShadow = true;
-      shelfGroup.add(plank);
-
-      if (levelIdx < shelfLevels.length - 1) {
-        let bx = -shelfW / 2 + 0.06;
-        let idx = levelIdx * 7;
-        while (bx < shelfW / 2 - 0.1) {
-          const bw = 0.032 + ((idx * 13) % 3) * 0.008;
-          const bh = 0.28 + ((idx * 7) % 4) * 0.03;
-          const book = new THREE.Mesh(
-            new THREE.BoxGeometry(bw, bh, 0.24),
-            new THREE.MeshStandardMaterial({
-              color: mangaColors[idx % mangaColors.length],
-              roughness: 0.55,
-            })
-          );
-          book.position.set(bx + bw / 2, sy + 0.015 + bh / 2, 0.02);
-          book.castShadow = true;
-          shelfGroup.add(book);
-          bx += bw + 0.006;
-          idx++;
-        }
-      }
-    });
 
     const dracoLoader = new DRACOLoader();
     dracoLoader.setDecoderPath("/draco/");
@@ -1511,13 +1602,9 @@ export function WorkspaceScene() {
           parent.add(holder);
         };
 
-        // Snowman on left desk near Miku & PC, Stocking on bookshelf
+        // Snowman on left desk near Miku & PC, Santa on desk near LED clock
         placeProp("WBA_Decoration_SnowmanOrnament", 0.17, [-1.34, DESK_TOP_Y, -0.02], 0.35);
-        placeProp("WBA_Decoration_StockingCandyCane", 0.2, [-2.12, 1.565, -0.78], 0.22);
-
-        // Santa on desk near LED clock & Star Topper on top of bookshelf
         placeProp("WBA_Decoration_SantaOrnament", 0.17, [1.02, DESK_TOP_Y, -0.52], -0.25);
-        placeProp("WBA_Decoration_StarTopper", 0.22, [-2.35, 2.04, -0.92], 0.22);
       },
       undefined,
       (err) => {
@@ -1628,32 +1715,6 @@ export function WorkspaceScene() {
             std.needsUpdate = true;
           }
         });
-
-        // Place Tecware Nexus M top magnetic black mesh filter & front-top I/O bar flush on chassis roof
-        const fittedBox = new THREE.Box3().setFromObject(pcModel);
-        const pcSize = fittedBox.getSize(new THREE.Vector3());
-        const chassisRoofY = fittedBox.min.y + pcSize.y * 0.785;
-        const topDustFilter = new THREE.Mesh(
-          new THREE.BoxGeometry(pcSize.x * 0.62, 0.008, pcSize.z * 0.58),
-          new THREE.MeshStandardMaterial({
-            color: "#1e2430",
-            roughness: 0.85,
-            metalness: 0.1,
-          })
-        );
-        topDustFilter.position.set(0, chassisRoofY + 0.004, -pcSize.z * 0.04);
-        pcGroup.add(topDustFilter);
-
-        const frontIoBar = new THREE.Mesh(
-          new THREE.BoxGeometry(pcSize.x * 0.84, 0.008, 0.036),
-          new THREE.MeshStandardMaterial({
-            color: "#cbd5e1",
-            roughness: 0.45,
-            metalness: 0.2,
-          })
-        );
-        frontIoBar.position.set(0, chassisRoofY + 0.004, pcSize.z * 0.4);
-        pcGroup.add(frontIoBar);
 
         pcGroup.add(pcModel);
       },
@@ -2168,6 +2229,12 @@ export function WorkspaceScene() {
       accentBasicMat.color.set(cfg.accentColor);
       pcInternalLight.color.set(cfg.accentColor);
 
+      if (Math.abs(curtainOpenCurrent - curtainOpenTarget) > 0.001) {
+        curtainOpenCurrent += (curtainOpenTarget - curtainOpenCurrent) * 0.14;
+        updateCurtainVisuals(curtainOpenCurrent);
+        windowMoonLight.intensity = 1.0 + curtainOpenCurrent * 3.6;
+      }
+
       crtBackShell.visible = false;
       laptopGroup.visible = true;
       bezelMat.color.set("#0b0d14");
@@ -2258,7 +2325,7 @@ export function WorkspaceScene() {
           controls.enabled = true;
         }
       } else {
-        controls.enabled = true;
+        controls.enabled = !isDraggingCurtain;
 
         // Smooth WASD / Arrow camera movement in Room Mode
         if (keysPressed.size > 0) {
@@ -2343,6 +2410,7 @@ export function WorkspaceScene() {
         onCanvasPointerMove
       );
       window.removeEventListener("pointermove", onWindowPointerMove);
+      window.removeEventListener("pointerup", onWindowPointerUp);
       cssRenderer.domElement.removeEventListener("scroll", resetCssScroll);
       cancelHoverExit();
       cancelAnimationFrame(rafId);
