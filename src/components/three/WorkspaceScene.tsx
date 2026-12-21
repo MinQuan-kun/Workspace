@@ -159,6 +159,53 @@ function createTopIoTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+function createPsuShroudTopTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 512;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#f1f5f9";
+  ctx.fillRect(0, 0, 256, 512);
+  // Two perforated dot vent grids on white PSU shroud top (matches photo)
+  ctx.fillStyle = "#1e293b";
+  [90, 280].forEach((startY) => {
+    for (let y = startY; y < startY + 140; y += 14) {
+      const off = (Math.floor(y / 14) % 2) * 7;
+      for (let x = 44 + off; x < 214; x += 14) {
+        ctx.beginPath();
+        ctx.arc(x, y, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  });
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createPsuStickerTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 128;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#1e2420";
+  ctx.fillRect(0, 0, 256, 128);
+  ctx.fillStyle = "#84cc16";
+  ctx.fillRect(8, 10, 120, 24);
+  ctx.fillStyle = "#090b10";
+  ctx.font = "bold 16px sans-serif";
+  ctx.fillText("VX PLUS 500", 14, 28);
+  ctx.fillStyle = "#94a3b8";
+  ctx.fillRect(10, 46, 236, 68);
+  ctx.fillStyle = "#1e293b";
+  for (let y = 62; y < 110; y += 16) {
+    ctx.fillRect(14, y, 228, 2);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function createGlassCautionTexture(): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = 128;
@@ -1947,11 +1994,11 @@ export function WorkspaceScene() {
     pcGroup.rotation.y = 0.16;
     scene.add(pcGroup);
 
-    // Build Tecware Nexus M White Outer Chassis + Keep RGB Interior inside behind Tempered Glass
-    const caseW = 0.48;
-    const caseH = 1.14;
-    const caseFeetH = 0.04;
-    const caseD = 0.94;
+    // Build Tecware Nexus M White Outer Chassis (height = 2/3 of main VSP monitor above desk)
+    const caseW = 0.36;
+    const caseH = 0.79;
+    const caseFeetH = 0.03;
+    const caseD = 0.68;
     const caseWhiteMat = new THREE.MeshStandardMaterial({
       color: "#f1f5f9",
       roughness: 0.38,
@@ -1966,6 +2013,8 @@ export function WorkspaceScene() {
     const dustFilterTex = createDustFilterTexture();
     const topIoTex = createTopIoTexture();
     const glassCautionTex = createGlassCautionTexture();
+    const psuTopTex = createPsuShroudTopTexture();
+    const psuStickerTex = createPsuStickerTexture();
 
     // 4 rubber feet
     const footGeo = new THREE.CylinderGeometry(0.03, 0.034, caseFeetH, 12);
@@ -2052,12 +2101,21 @@ export function WorkspaceScene() {
     bottomPanel.position.set(0, caseFeetH + 0.012, 0);
     pcGroup.add(bottomPanel);
 
+    const psuShroudH = 0.17;
     const psuShroud = new THREE.Mesh(
-      new THREE.BoxGeometry(caseW - 0.04, 0.24, caseD - 0.08),
+      new THREE.BoxGeometry(caseW - 0.03, psuShroudH, caseD - 0.06),
       caseWhiteMat
     );
-    psuShroud.position.set(-0.01, caseFeetH + 0.13, -0.02);
+    psuShroud.position.set(-0.008, caseFeetH + psuShroudH / 2, -0.015);
     pcGroup.add(psuShroud);
+
+    const psuShroudTop = new THREE.Mesh(
+      new THREE.PlaneGeometry(caseW - 0.04, caseD - 0.08),
+      new THREE.MeshStandardMaterial({ map: psuTopTex, roughness: 0.5 })
+    );
+    psuShroudTop.rotation.x = -Math.PI / 2;
+    psuShroudTop.position.set(-0.008, caseFeetH + psuShroudH + 0.001, -0.015);
+    pcGroup.add(psuShroudTop);
 
     const leftSidePanel = new THREE.Mesh(
       new THREE.BoxGeometry(0.024, caseH, caseD),
@@ -2146,97 +2204,132 @@ export function WorkspaceScene() {
     cautionSticker.position.set(glassX + 0.006, caseFeetH + caseH - 0.13, -caseD / 2 + 0.12);
     pcGroup.add(cautionSticker);
 
-    // Real PC Interior inside the Tecware Nexus M White cavity (Motherboard, CPU RGB cooler, GPU, RAM, RGB fans)
+    // Real PC Interior: White Motherboard Tray + Loaded Mainboard GLB + Old RGB Fans + PSU Sticker
     const moboTray = new THREE.Mesh(
-      new THREE.BoxGeometry(0.018, caseH - 0.30, caseD - 0.08),
+      new THREE.BoxGeometry(0.014, caseH - psuShroudH - 0.04, caseD - 0.06),
       caseWhiteMat
     );
-    moboTray.position.set(-0.08, caseFeetH + 0.24 + (caseH - 0.30) / 2, 0);
+    moboTray.position.set(
+      -0.06,
+      caseFeetH + psuShroudH + (caseH - psuShroudH - 0.04) / 2,
+      0
+    );
     pcGroup.add(moboTray);
 
-    const moboMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(0.024, 0.56, 0.46),
-      new THREE.MeshStandardMaterial({ color: "#181c24", roughness: 0.6, metalness: 0.25 })
+    gltfLoader.load(
+      "/models/mainboard.glb",
+      (gltf) => {
+        const mb = gltf.scene;
+        mb.updateMatrixWorld(true);
+        const b0 = new THREE.Box3().setFromObject(mb);
+        const s0 = b0.getSize(new THREE.Vector3());
+        // Orient the thinnest axis along X so the motherboard stands upright facing +X
+        if (s0.y <= s0.x && s0.y <= s0.z) {
+          mb.rotation.z = -Math.PI / 2;
+        } else if (s0.z <= s0.x && s0.z <= s0.y) {
+          mb.rotation.y = Math.PI / 2;
+        }
+        mb.updateMatrixWorld(true);
+        const b1 = new THREE.Box3().setFromObject(mb);
+        const s1 = b1.getSize(new THREE.Vector3());
+        const fitScale = Math.min(
+          0.44 / (s1.y || 1),
+          0.38 / (s1.z || 1),
+          0.08 / (s1.x || 1)
+        );
+        mb.scale.setScalar(fitScale);
+        mb.updateMatrixWorld(true);
+        const b2 = new THREE.Box3().setFromObject(mb);
+        const c2 = b2.getCenter(new THREE.Vector3());
+        mb.position.x -= c2.x + 0.025;
+        mb.position.y -= c2.y - (caseFeetH + psuShroudH + 0.28);
+        mb.position.z -= c2.z + 0.09;
+        mb.traverse((child) => {
+          const m = child as THREE.Mesh;
+          if (!m.isMesh) return;
+          const mats = Array.isArray(m.material) ? m.material : [m.material];
+          for (const mat of mats) {
+            if (!mat) continue;
+            const std = mat as THREE.MeshStandardMaterial;
+            std.color.setHex(0x1f2937);
+            std.roughness = 0.45;
+            std.metalness = 0.35;
+            std.needsUpdate = true;
+          }
+        });
+        pcGroup.add(mb);
+      },
+      undefined,
+      (err) => {
+        console.error("Failed to load mainboard model:", err);
+      }
     );
-    moboMesh.position.set(-0.06, caseFeetH + 0.66, -0.14);
-    pcGroup.add(moboMesh);
 
-    // RAM sticks (red HyperX style + dark stick)
-    [0.01, 0.035].forEach((rz, idx) => {
-      const ram = new THREE.Mesh(
-        new THREE.BoxGeometry(0.034, 0.16, 0.012),
-        new THREE.MeshStandardMaterial({
-          color: idx === 0 ? "#dc2626" : "#334155",
-          roughness: 0.4,
-          metalness: 0.3,
-        })
-      );
-      ram.position.set(-0.035, caseFeetH + 0.72, -0.02 + rz);
-      pcGroup.add(ram);
-    });
-
-    // CPU Cooler with glowing RGB ring
-    const cpuHub = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.075, 0.075, 0.045, 18),
-      caseBlackMat
-    );
-    cpuHub.rotation.z = Math.PI / 2;
-    cpuHub.position.set(-0.025, caseFeetH + 0.73, -0.15);
-    pcGroup.add(cpuHub);
-
-    const cpuRgbRing = new THREE.Mesh(
-      new THREE.TorusGeometry(0.068, 0.01, 10, 24),
-      new THREE.MeshBasicMaterial({ color: "#38bdf8" })
-    );
-    cpuRgbRing.rotation.y = Math.PI / 2;
-    cpuRgbRing.position.set(0.0, caseFeetH + 0.73, -0.15);
-    pcGroup.add(cpuRgbRing);
-
-    // GPU with subtle RGB side accent
-    const gpuBody = new THREE.Mesh(
-      new THREE.BoxGeometry(0.14, 0.052, 0.44),
-      new THREE.MeshStandardMaterial({ color: "#1e293b", roughness: 0.45, metalness: 0.35 })
-    );
-    gpuBody.position.set(0.02, caseFeetH + 0.46, -0.11);
-    pcGroup.add(gpuBody);
-
-    const gpuRgbStrip = new THREE.Mesh(
-      new THREE.BoxGeometry(0.01, 0.012, 0.28),
-      new THREE.MeshBasicMaterial({ color: "#a78bfa" })
-    );
-    gpuRgbStrip.position.set(0.092, caseFeetH + 0.47, -0.11);
-    pcGroup.add(gpuRgbStrip);
-
-    // 2 Inner Front RGB Fans + 1 Rear Exhaust Fan
+    // Reuse old RGB fan style inside the Tecware Nexus M White cavity
     const addRgbFan = (fx: number, fy: number, fz: number, rotY: number, ringHex: string) => {
       const fanGroup = new THREE.Group();
       fanGroup.position.set(fx, fy, fz);
       fanGroup.rotation.y = rotY;
       const housing = new THREE.Mesh(
-        new THREE.BoxGeometry(0.24, 0.24, 0.036),
+        new THREE.BoxGeometry(0.17, 0.17, 0.028),
         caseBlackMat
       );
       fanGroup.add(housing);
       const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(0.095, 0.014, 10, 24),
+        new THREE.TorusGeometry(0.068, 0.01, 10, 24),
         new THREE.MeshBasicMaterial({ color: ringHex })
       );
-      ring.position.z = 0.02;
+      ring.position.z = 0.016;
       fanGroup.add(ring);
       pcGroup.add(fanGroup);
     };
-    addRgbFan(0.02, caseFeetH + 0.80, caseD / 2 - 0.065, Math.PI, "#a78bfa");
-    addRgbFan(0.02, caseFeetH + 0.48, caseD / 2 - 0.065, Math.PI, "#38bdf8");
-    addRgbFan(0.02, caseFeetH + 0.78, -caseD / 2 + 0.048, 0, "#38bdf8");
+    addRgbFan(0.01, caseFeetH + 0.56, caseD / 2 - 0.052, Math.PI, "#a78bfa");
+    addRgbFan(0.01, caseFeetH + 0.34, caseD / 2 - 0.052, Math.PI, "#38bdf8");
+    addRgbFan(0.01, caseFeetH + 0.54, -caseD / 2 + 0.038, 0, "#38bdf8");
 
-    // PSU sticker on white PSU shroud
+    // AeroCool VX Plus 500 PSU sticker on white PSU shroud
     const psuLabel = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.28, 0.12),
-      new THREE.MeshBasicMaterial({ color: "#1e293b" })
+      new THREE.PlaneGeometry(0.22, 0.1),
+      new THREE.MeshBasicMaterial({ map: psuStickerTex })
     );
     psuLabel.rotation.y = Math.PI / 2;
-    psuLabel.position.set(caseW / 2 - 0.029, caseFeetH + 0.13, -0.14);
+    psuLabel.position.set(caseW / 2 - 0.024, caseFeetH + psuShroudH / 2, -0.1);
     pcGroup.add(psuLabel);
+
+    // Load Gaming Chair GLB in front of the desk
+    gltfLoader.load(
+      "/models/gaming-chair.glb",
+      (gltf) => {
+        const chair = gltf.scene;
+        chair.traverse((child) => {
+          const m = child as THREE.Mesh;
+          if (m.isMesh) {
+            m.castShadow = true;
+            m.receiveShadow = true;
+          }
+        });
+        chair.updateMatrixWorld(true);
+        const rawBox = new THREE.Box3().setFromObject(chair);
+        const rawH = rawBox.getSize(new THREE.Vector3()).y || 1;
+        chair.scale.setScalar(1.88 / rawH);
+        chair.updateMatrixWorld(true);
+        const finalBox = new THREE.Box3().setFromObject(chair);
+        const c = finalBox.getCenter(new THREE.Vector3());
+        chair.position.x -= c.x;
+        chair.position.z -= c.z;
+        chair.position.y -= finalBox.min.y;
+
+        const chairGroup = new THREE.Group();
+        chairGroup.position.set(0.32, 0, 0.56);
+        chairGroup.rotation.y = Math.PI - 0.35;
+        chairGroup.add(chair);
+        scene.add(chairGroup);
+      },
+      undefined,
+      (err) => {
+        console.error("Failed to load gaming chair model:", err);
+      }
+    );
 
     // Load A4Tech Bloody V7 Gaming Mouse GLB
     gltfLoader.load(
@@ -3072,6 +3165,8 @@ export function WorkspaceScene() {
       dustFilterTex.dispose();
       topIoTex.dispose();
       glassCautionTex.dispose();
+      psuTopTex.dispose();
+      psuStickerTex.dispose();
       sunbeamMat.dispose();
       sunFloorMat.dispose();
       webglRenderer.dispose();
