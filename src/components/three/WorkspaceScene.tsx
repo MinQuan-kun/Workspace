@@ -43,8 +43,9 @@ function createSunbeamTexture(): THREE.CanvasTexture {
   canvas.height = 512;
   const ctx = canvas.getContext("2d")!;
   const vGrad = ctx.createLinearGradient(0, 0, 0, 512);
-  vGrad.addColorStop(0, "rgba(255, 250, 220, 0.52)");
-  vGrad.addColorStop(0.55, "rgba(255, 245, 200, 0.22)");
+  vGrad.addColorStop(0, "rgba(255, 250, 220, 0.05)");
+  vGrad.addColorStop(0.12, "rgba(255, 250, 220, 0.44)");
+  vGrad.addColorStop(0.6, "rgba(255, 245, 200, 0.18)");
   vGrad.addColorStop(1, "rgba(255, 240, 180, 0)");
   ctx.fillStyle = vGrad;
   ctx.fillRect(0, 0, 256, 512);
@@ -53,11 +54,37 @@ function createSunbeamTexture(): THREE.CanvasTexture {
   ctx.globalCompositeOperation = "destination-in";
   const hGrad = ctx.createLinearGradient(0, 0, 256, 0);
   hGrad.addColorStop(0, "rgba(0,0,0,0)");
-  hGrad.addColorStop(0.22, "rgba(0,0,0,1)");
-  hGrad.addColorStop(0.78, "rgba(0,0,0,1)");
+  hGrad.addColorStop(0.24, "rgba(0,0,0,1)");
+  hGrad.addColorStop(0.76, "rgba(0,0,0,1)");
   hGrad.addColorStop(1, "rgba(0,0,0,0)");
   ctx.fillStyle = hGrad;
   ctx.fillRect(0, 0, 256, 512);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createWindowFloorLightTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d")!;
+  ctx.clearRect(0, 0, 256, 256);
+
+  // Soft 4-pane window light projection
+  const panes = [
+    [22, 22, 98, 98],
+    [136, 22, 98, 98],
+    [22, 136, 98, 98],
+    [136, 136, 98, 98],
+  ];
+  ctx.filter = "blur(8px)";
+  ctx.fillStyle = "rgba(255, 248, 210, 0.72)";
+  for (const [x, y, w, h] of panes) {
+    ctx.fillRect(x, y, w, h);
+  }
+  ctx.filter = "none";
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -816,48 +843,48 @@ export function WorkspaceScene() {
     windowSkyPlane.rotation.y = Math.PI / 2;
     scene.add(windowSkyPlane);
 
-    // Morning / Afternoon Volumetric Sunbeam streaming diagonally through the window
+    // Morning / Afternoon Volumetric Sunbeam streaming diagonally INTO the room (+X, -Y)
     const sunbeamTex = createSunbeamTexture();
+    const sunFloorTex = createWindowFloorLightTexture();
     const sunbeamMat = new THREE.MeshBasicMaterial({
       map: sunbeamTex,
       color: "#fef08a",
       transparent: true,
-      opacity: 0.42,
+      opacity: 0.36,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       side: THREE.DoubleSide,
     });
     const sunbeamGroup = new THREE.Group();
-    sunbeamGroup.position.set(-2.92, 2.25, 0.92);
-    sunbeamGroup.rotation.z = -0.82;
-    sunbeamGroup.rotation.y = -0.18;
+    sunbeamGroup.position.set(-2.96, 2.38, 0.92);
+    // Positive Z rotation tilts -Y toward +X (inside the room toward floor & desk)
+    sunbeamGroup.rotation.z = 0.78;
+    sunbeamGroup.rotation.y = 0.12;
     scene.add(sunbeamGroup);
 
-    const beamGeo = new THREE.PlaneGeometry(1.72, 3.55);
-    const beamMain = new THREE.Mesh(beamGeo, sunbeamMat);
-    beamMain.position.set(0, -1.65, 0);
-    beamMain.rotation.y = Math.PI / 2;
-    sunbeamGroup.add(beamMain);
-
-    const beamCross = new THREE.Mesh(beamGeo, sunbeamMat);
-    beamCross.position.set(0, -1.65, 0);
-    sunbeamGroup.add(beamCross);
+    const beamGeo = new THREE.PlaneGeometry(1.75, 3.35);
+    [-0.24, 0, 0.24].forEach((offsetX) => {
+      const beamLayer = new THREE.Mesh(beamGeo, sunbeamMat);
+      beamLayer.position.set(offsetX, -1.62, 0);
+      beamLayer.rotation.y = Math.PI / 2;
+      sunbeamGroup.add(beamLayer);
+    });
 
     const sunFloorMat = new THREE.MeshBasicMaterial({
-      map: sunbeamTex,
+      map: sunFloorTex,
       color: "#fef08a",
       transparent: true,
-      opacity: 0.24,
+      opacity: 0.34,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
     const sunFloorPatch = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.9, 1.75),
+      new THREE.PlaneGeometry(1.75, 1.55),
       sunFloorMat
     );
     sunFloorPatch.rotation.x = -Math.PI / 2;
-    sunFloorPatch.rotation.z = -0.18;
-    sunFloorPatch.position.set(-0.95, 0.005, 0.96);
+    sunFloorPatch.rotation.z = 0.12;
+    sunFloorPatch.position.set(-0.72, 0.005, 0.68);
     scene.add(sunFloorPatch);
 
     // LoadingManager tracks ALL glTF models + textures before hiding Loading3DScreen
@@ -2583,6 +2610,7 @@ export function WorkspaceScene() {
       );
       standeeMat.dispose();
       sunbeamTex.dispose();
+      sunFloorTex.dispose();
       sunbeamMat.dispose();
       sunFloorMat.dispose();
       webglRenderer.dispose();
