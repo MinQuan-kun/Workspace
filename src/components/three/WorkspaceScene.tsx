@@ -13,7 +13,16 @@ import {
   CSS3DRenderer,
 } from "three/examples/jsm/renderers/CSS3DRenderer.js";
 import { useLocale } from "next-intl";
-import { ArrowLeft, Sliders, Volume2, VolumeX } from "lucide-react";
+import {
+  ArrowLeft,
+  Lightbulb,
+  Moon,
+  Sliders,
+  Sun,
+  Sunset,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
 import { DevStudioDrawer } from "@/components/three/DevStudioDrawer";
 import { IkkunOS } from "@/components/three/IkkunOS";
 import { Loading3DScreen } from "@/components/three/Loading3DScreen";
@@ -26,6 +35,34 @@ import {
 import { soundEngine } from "@/components/three/soundEngine";
 
 type CameraMode = "room" | "monitor" | "laptop";
+type TimeOfDay = "day" | "afternoon" | "night";
+
+function createSunbeamTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 512;
+  const ctx = canvas.getContext("2d")!;
+  const vGrad = ctx.createLinearGradient(0, 0, 0, 512);
+  vGrad.addColorStop(0, "rgba(255, 250, 220, 0.52)");
+  vGrad.addColorStop(0.55, "rgba(255, 245, 200, 0.22)");
+  vGrad.addColorStop(1, "rgba(255, 240, 180, 0)");
+  ctx.fillStyle = vGrad;
+  ctx.fillRect(0, 0, 256, 512);
+
+  // Soft horizontal fade at edges
+  ctx.globalCompositeOperation = "destination-in";
+  const hGrad = ctx.createLinearGradient(0, 0, 256, 0);
+  hGrad.addColorStop(0, "rgba(0,0,0,0)");
+  hGrad.addColorStop(0.22, "rgba(0,0,0,1)");
+  hGrad.addColorStop(0.78, "rgba(0,0,0,1)");
+  hGrad.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = hGrad;
+  ctx.fillRect(0, 0, 256, 512);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
 
 function createVspBadgeTexture(): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
@@ -211,6 +248,8 @@ export function WorkspaceScene() {
   const mountRef = useRef<HTMLDivElement | null>(null);
 
   const [cameraMode, setCameraMode] = useState<CameraMode>("room");
+  const [wallLightOn, setWallLightOn] = useState(true);
+  const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>("day");
   const [isMobileView, setIsMobileView] = useState(false);
   const [rigConfig, setRigConfig] = useState<RigConfig>(DEFAULT_RIG_CONFIG);
   const [devOpen, setDevOpen] = useState(false);
@@ -228,6 +267,8 @@ export function WorkspaceScene() {
   const [isLoading, setIsLoading] = useState(true);
 
   const cameraModeRef = useRef<CameraMode>("room");
+  const wallLightOnRef = useRef(true);
+  const timeOfDayRef = useRef<TimeOfDay>("day");
   const isLoadingRef = useRef(true);
   const lastHoverEnterRef = useRef(0);
   const lastHoverExitRef = useRef(0);
@@ -247,6 +288,14 @@ export function WorkspaceScene() {
     window.addEventListener("resize", syncViewport);
     return () => window.removeEventListener("resize", syncViewport);
   }, []);
+
+  useEffect(() => {
+    wallLightOnRef.current = wallLightOn;
+  }, [wallLightOn]);
+
+  useEffect(() => {
+    timeOfDayRef.current = timeOfDay;
+  }, [timeOfDay]);
 
   useEffect(() => {
     isLoadingRef.current = isLoading;
@@ -462,10 +511,6 @@ export function WorkspaceScene() {
     keyLight.shadow.bias = -0.0004;
     scene.add(keyLight);
 
-    const pcInternalLight = new THREE.PointLight("#a78bfa", 2.4, 3.0);
-    pcInternalLight.position.set(-1.72, 1.35 + DESK_Y_OFFSET, -0.2);
-    scene.add(pcInternalLight);
-
     setLoadingProgress(50);
 
     // Cozy Compact 3-Sided Diorama Cube Room (Floor slab + Back wall + Left wall)
@@ -601,9 +646,7 @@ export function WorkspaceScene() {
       roughness: 0.25,
       metalness: 0.88,
     });
-    const accentBasicMat = new THREE.MeshBasicMaterial({ color: "#7856c9" });
-
-    // Long Linear Wall Light Bar above the Computer Wall (replaces purple strips)
+    // Long Linear Wall Light Bar above the Computer Wall (toggleable)
     const wallLightGroup = new THREE.Group();
     wallLightGroup.position.set(0.1, 3.45, -1.41);
     scene.add(wallLightGroup);
@@ -614,9 +657,10 @@ export function WorkspaceScene() {
     );
     wallLightGroup.add(wallLightHousing);
 
+    const wallLightTubeMat = new THREE.MeshBasicMaterial({ color: "#fffbeb" });
     const wallLightTube = new THREE.Mesh(
       new THREE.BoxGeometry(2.82, 0.032, 0.036),
-      new THREE.MeshBasicMaterial({ color: "#fffbeb" })
+      wallLightTubeMat
     );
     wallLightTube.position.set(0, -0.018, 0.022);
     wallLightGroup.add(wallLightTube);
@@ -759,6 +803,63 @@ export function WorkspaceScene() {
     scene.add(windowMoonLight);
     scene.add(windowMoonLight.target);
 
+    // Exterior Sky Plane visible ONLY from inside looking out the transparent window
+    const windowSkyMat = new THREE.MeshBasicMaterial({
+      color: "#7dd3fc",
+      side: THREE.FrontSide,
+    });
+    const windowSkyPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.4, 1.9),
+      windowSkyMat
+    );
+    windowSkyPlane.position.set(-3.24, 2.25, 0.92);
+    windowSkyPlane.rotation.y = Math.PI / 2;
+    scene.add(windowSkyPlane);
+
+    // Morning / Afternoon Volumetric Sunbeam streaming diagonally through the window
+    const sunbeamTex = createSunbeamTexture();
+    const sunbeamMat = new THREE.MeshBasicMaterial({
+      map: sunbeamTex,
+      color: "#fef08a",
+      transparent: true,
+      opacity: 0.42,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const sunbeamGroup = new THREE.Group();
+    sunbeamGroup.position.set(-2.92, 2.25, 0.92);
+    sunbeamGroup.rotation.z = -0.82;
+    sunbeamGroup.rotation.y = -0.18;
+    scene.add(sunbeamGroup);
+
+    const beamGeo = new THREE.PlaneGeometry(1.72, 3.55);
+    const beamMain = new THREE.Mesh(beamGeo, sunbeamMat);
+    beamMain.position.set(0, -1.65, 0);
+    beamMain.rotation.y = Math.PI / 2;
+    sunbeamGroup.add(beamMain);
+
+    const beamCross = new THREE.Mesh(beamGeo, sunbeamMat);
+    beamCross.position.set(0, -1.65, 0);
+    sunbeamGroup.add(beamCross);
+
+    const sunFloorMat = new THREE.MeshBasicMaterial({
+      map: sunbeamTex,
+      color: "#fef08a",
+      transparent: true,
+      opacity: 0.24,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const sunFloorPatch = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.9, 1.75),
+      sunFloorMat
+    );
+    sunFloorPatch.rotation.x = -Math.PI / 2;
+    sunFloorPatch.rotation.z = -0.18;
+    sunFloorPatch.position.set(-0.95, 0.005, 0.96);
+    scene.add(sunFloorPatch);
+
     // LoadingManager tracks ALL glTF models + textures before hiding Loading3DScreen
     let assetsReady = false;
     let firstFrameAfterLoad = false;
@@ -840,13 +941,6 @@ export function WorkspaceScene() {
     );
     crossBeam.position.set(0.1, 0.71 + DESK_Y_OFFSET, -1.18);
     deskGroup.add(crossBeam);
-
-    const rgbStrip = new THREE.Mesh(
-      new THREE.BoxGeometry(3.76, 0.024, 0.03),
-      accentBasicMat
-    );
-    rgbStrip.position.set(0.1, 0.77 + DESK_Y_OFFSET, -1.39);
-    scene.add(rgbStrip);
 
     // Deskmat centered in front of VSP monitor
     const deskMatMesh = new THREE.Mesh(
@@ -932,7 +1026,7 @@ export function WorkspaceScene() {
 
     const vspRearRing = new THREE.Mesh(
       new THREE.TorusGeometry(0.14, 0.012, 10, 32),
-      accentBasicMat
+      darkMetalMat
     );
     vspRearRing.position.set(0, -0.02, -0.06);
     monitorGroup.add(vspRearRing);
@@ -2228,13 +2322,62 @@ export function WorkspaceScene() {
       const elapsed = clock.getElapsedTime();
       const cfg = rigConfigRef.current;
 
-      accentBasicMat.color.set(cfg.accentColor);
-      pcInternalLight.color.set(cfg.accentColor);
+      // Toggleable Long Wall Light Bar
+      const lightActive = wallLightOnRef.current;
+      wallWashLight.intensity = lightActive ? 5.8 : 0;
+      wallLightTubeMat.color.set(lightActive ? "#fffbeb" : "#334155");
+
+      // Time-of-Day atmosphere (Day / Afternoon / Night) + Window Sunbeam
+      const tod = timeOfDayRef.current;
+      if (tod === "day") {
+        ambientLight.intensity = 0.66;
+        ambientLight.color.set("#dbeafe");
+        keyLight.intensity = 1.65;
+        keyLight.color.set("#fffbeb");
+        windowMoonLight.color.set("#fff3c4");
+        windowMoonLight.intensity = 1.2 + curtainOpenCurrent * 7.6;
+        windowSkyMat.color.set("#7dd3fc");
+        sunbeamMat.color.set("#fef08a");
+        sunbeamMat.opacity = 0.42 * curtainOpenCurrent;
+        sunFloorMat.color.set("#fef08a");
+        sunFloorMat.opacity = 0.24 * curtainOpenCurrent;
+        sunbeamGroup.visible = curtainOpenCurrent > 0.03;
+        sunFloorPatch.visible = curtainOpenCurrent > 0.03;
+        points.visible = false;
+        if (scene.fog instanceof THREE.FogExp2) scene.fog.color.set("#111827");
+      } else if (tod === "afternoon") {
+        ambientLight.intensity = 0.42;
+        ambientLight.color.set("#fed7aa");
+        keyLight.intensity = 1.28;
+        keyLight.color.set("#fdba74");
+        windowMoonLight.color.set("#fb923c");
+        windowMoonLight.intensity = 1.0 + curtainOpenCurrent * 5.6;
+        windowSkyMat.color.set("#fb923c");
+        sunbeamMat.color.set("#fdba74");
+        sunbeamMat.opacity = 0.34 * curtainOpenCurrent;
+        sunFloorMat.color.set("#fdba74");
+        sunFloorMat.opacity = 0.2 * curtainOpenCurrent;
+        sunbeamGroup.visible = curtainOpenCurrent > 0.03;
+        sunFloorPatch.visible = curtainOpenCurrent > 0.03;
+        points.visible = false;
+        if (scene.fog instanceof THREE.FogExp2) scene.fog.color.set("#1f1621");
+      } else {
+        ambientLight.intensity = 0.24;
+        ambientLight.color.set("#b8cce0");
+        keyLight.intensity = 1.15;
+        keyLight.color.set("#fff7ed");
+        windowMoonLight.color.set("#bae6fd");
+        windowMoonLight.intensity = 1.0 + curtainOpenCurrent * 3.6;
+        windowSkyMat.color.set("#0b1120");
+        sunbeamGroup.visible = false;
+        sunFloorPatch.visible = false;
+        points.visible = true;
+        if (scene.fog instanceof THREE.FogExp2) scene.fog.color.set("#0b0c14");
+      }
 
       if (Math.abs(curtainOpenCurrent - curtainOpenTarget) > 0.001) {
         curtainOpenCurrent += (curtainOpenTarget - curtainOpenCurrent) * 0.14;
         updateCurtainVisuals(curtainOpenCurrent);
-        windowMoonLight.intensity = 1.0 + curtainOpenCurrent * 3.6;
         webglRenderer.shadowMap.needsUpdate = true;
       }
 
@@ -2439,6 +2582,9 @@ export function WorkspaceScene() {
         (m.material as THREE.Material).dispose()
       );
       standeeMat.dispose();
+      sunbeamTex.dispose();
+      sunbeamMat.dispose();
+      sunFloorMat.dispose();
       webglRenderer.dispose();
       webglElRef.current = null;
       cssElRef.current = null;
@@ -2455,8 +2601,34 @@ export function WorkspaceScene() {
     };
   }, [locale]);
 
+  const nextTimeOfDay = () =>
+    setTimeOfDay((prev) =>
+      prev === "day" ? "afternoon" : prev === "afternoon" ? "night" : "day"
+    );
+
+  const timeOfDayLabel =
+    locale === "vi"
+      ? timeOfDay === "day"
+        ? "Sáng"
+        : timeOfDay === "afternoon"
+          ? "Chiều"
+          : "Tối"
+      : timeOfDay === "day"
+        ? "Day"
+        : timeOfDay === "afternoon"
+          ? "Afternoon"
+          : "Night";
+
   return (
-    <div className="relative w-screen h-screen overflow-hidden bg-[#0b0c14]">
+    <div
+      className={`relative w-screen h-screen overflow-hidden transition-colors duration-700 ${
+        timeOfDay === "day"
+          ? "bg-[#111827]"
+          : timeOfDay === "afternoon"
+            ? "bg-[#1f1621]"
+            : "bg-[#0b0c14]"
+      }`}
+    >
       <Loading3DScreen
         progress={loadingProgress}
         logs={loadingLogs}
@@ -2583,6 +2755,54 @@ export function WorkspaceScene() {
                 <span>{locale === "vi" ? "Thoát màn hình" : "Exit Screen"}</span>
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => setWallLightOn((p) => !p)}
+              title={
+                locale === "vi"
+                  ? wallLightOn
+                    ? "Tắt đèn tường"
+                    : "Bật đèn tường"
+                  : wallLightOn
+                    ? "Wall Light: ON"
+                    : "Wall Light: OFF"
+              }
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-2 font-mono text-xs transition-all cursor-pointer ${
+                wallLightOn
+                  ? "glass-panel border-amber-300/45 text-amber-200"
+                  : "glass-panel text-muted hover:border-lavender/45"
+              }`}
+            >
+              <Lightbulb
+                className={`h-3.5 w-3.5 ${
+                  wallLightOn ? "text-amber-300" : "text-muted"
+                }`}
+              />
+              <span className="hidden sm:inline">
+                {locale === "vi" ? "Đèn" : "Light"}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={nextTimeOfDay}
+              title={
+                locale === "vi"
+                  ? "Đổi không gian: Sáng / Chiều / Tối"
+                  : "Switch Time: Day / Afternoon / Night"
+              }
+              className="inline-flex items-center gap-1.5 rounded-full glass-panel hover:border-lavender/45 px-3 py-2 font-mono text-xs text-light transition-all cursor-pointer"
+            >
+              {timeOfDay === "day" ? (
+                <Sun className="h-3.5 w-3.5 text-amber-300" />
+              ) : timeOfDay === "afternoon" ? (
+                <Sunset className="h-3.5 w-3.5 text-orange-400" />
+              ) : (
+                <Moon className="h-3.5 w-3.5 text-spectral" />
+              )}
+              <span>{timeOfDayLabel}</span>
+            </button>
+
             <button
               type="button"
               onClick={() => updateRig({ soundEnabled: !rigConfig.soundEnabled })}

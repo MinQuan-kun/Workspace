@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { Check, ImagePlus, Plus, Save, Trash2, X } from "lucide-react";
 import {
-  ACCENT_PRESETS,
   type CustomAppConfig,
   type RigConfig,
   type WorkspaceConfig,
@@ -175,29 +174,6 @@ export function DevStudioDrawer({
         >
           <X className="h-4 w-4" />
         </button>
-      </div>
-
-      {/* Accent Color */}
-      <div className="space-y-1.5">
-        <div className="font-mono text-[11px] text-muted uppercase">
-          {locale === "vi" ? "Màu chủ đạo (Accent)" : "Accent Color"}
-        </div>
-        <div className="flex items-center gap-2.5">
-          {ACCENT_PRESETS.map((c) => (
-            <button
-              key={c.hex}
-              type="button"
-              onClick={() => onUpdateRig({ accentColor: c.hex })}
-              title={c.name}
-              style={{ backgroundColor: c.hex }}
-              className={`h-7 w-7 rounded-full cursor-pointer border-2 transition-transform ${
-                rigConfig.accentColor === c.hex
-                  ? "border-white scale-110"
-                  : "border-transparent opacity-75"
-              }`}
-            />
-          ))}
-        </div>
       </div>
 
       {/* Event Noel */}
