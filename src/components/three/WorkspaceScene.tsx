@@ -2093,6 +2093,166 @@ export function WorkspaceScene() {
       }
     );
 
+    // Load Real MiSide Carpet (BigCarpet_135)
+    gltfLoader.load(
+      "/models/miside-carpet.glb",
+      (gltf) => {
+        const carpet = gltf.scene;
+        const box = new THREE.Box3().setFromObject(carpet);
+        const size = box.getSize(new THREE.Vector3());
+        const horizMax = Math.max(size.x, size.z) || 1;
+        const scale = 3.15 / horizMax;
+        carpet.scale.setScalar(scale);
+        if (size.z > size.x) {
+          carpet.rotation.y = Math.PI / 2;
+        }
+        const scaledBox = new THREE.Box3().setFromObject(carpet);
+        const center = scaledBox.getCenter(new THREE.Vector3());
+        carpet.position.x += 0.06 - center.x;
+        carpet.position.z += 0.92 - center.z;
+        carpet.position.y += 0.005 - scaledBox.min.y;
+        carpet.traverse((c) => {
+          const m = c as THREE.Mesh;
+          if (m.isMesh) {
+            m.receiveShadow = true;
+            m.castShadow = false;
+          }
+        });
+        scene.add(carpet);
+      },
+      undefined,
+      (err) => console.error("Failed to load miside-carpet model:", err)
+    );
+
+    // Load Real MiSide Potted Plant (Plant 1_249) in the left corner
+    gltfLoader.load(
+      "/models/miside-plant.glb",
+      (gltf) => {
+        const plant = gltf.scene;
+        const box = new THREE.Box3().setFromObject(plant);
+        const size = box.getSize(new THREE.Vector3());
+        const scale = 0.98 / (size.y || 1);
+        plant.scale.setScalar(scale);
+        const scaledBox = new THREE.Box3().setFromObject(plant);
+        const center = scaledBox.getCenter(new THREE.Vector3());
+        plant.position.x += -2.52 - center.x;
+        plant.position.z += -0.58 - center.z;
+        plant.position.y += 0 - scaledBox.min.y;
+        plant.traverse((c) => {
+          const m = c as THREE.Mesh;
+          if (m.isMesh) {
+            m.castShadow = true;
+            m.receiveShadow = true;
+            const mats = Array.isArray(m.material) ? m.material : [m.material];
+            mats.forEach((mat) => {
+              if (mat) {
+                mat.side = THREE.DoubleSide;
+                mat.needsUpdate = true;
+              }
+            });
+          }
+        });
+        scene.add(plant);
+
+        // Wrap the pot outer wall with a clean tapered sleeve so stems never clip through
+        plant.updateMatrixWorld(true);
+        const potBotPts: THREE.Vector3[] = [];
+        const vTmp = new THREE.Vector3();
+        plant.traverse((c) => {
+          const m = c as THREE.Mesh;
+          if (!m.isMesh || !m.geometry) return;
+          const posAttr = m.geometry.attributes.position;
+          if (!posAttr) return;
+          for (let i = 0; i < posAttr.count; i++) {
+            vTmp.fromBufferAttribute(posAttr, i).applyMatrix4(m.matrixWorld);
+            if (vTmp.y < 0.04) {
+              potBotPts.push(vTmp.clone());
+            }
+          }
+        });
+        if (potBotPts.length > 0) {
+          let sumX = 0;
+          let sumZ = 0;
+          for (const p of potBotPts) {
+            sumX += p.x;
+            sumZ += p.z;
+          }
+          const potCx = sumX / potBotPts.length;
+          const potCz = sumZ / potBotPts.length;
+          let botR = 0;
+          for (const p of potBotPts) {
+            const r = Math.hypot(p.x - potCx, p.z - potCz);
+            if (r > botR) botR = r;
+          }
+          const potH = 0.34;
+          let topR = botR * 1.22;
+          // Refine topR from vertices near pot rim height
+          let maxRimR = 0;
+          plant.traverse((c) => {
+            const m = c as THREE.Mesh;
+            if (!m.isMesh || !m.geometry) return;
+            const posAttr = m.geometry.attributes.position;
+            if (!posAttr) return;
+            for (let i = 0; i < posAttr.count; i++) {
+              vTmp.fromBufferAttribute(posAttr, i).applyMatrix4(m.matrixWorld);
+              if (vTmp.y >= 0.29 && vTmp.y <= 0.35) {
+                const r = Math.hypot(vTmp.x - potCx, vTmp.z - potCz);
+                if (r < botR * 1.50 && r > maxRimR) maxRimR = r;
+              }
+            }
+          });
+          if (maxRimR > botR * 0.9) topR = maxRimR;
+
+          const sleeve = new THREE.Mesh(
+            new THREE.CylinderGeometry(topR + 0.015, botR + 0.008, potH, 32, 1, true),
+            new THREE.MeshStandardMaterial({
+              color: "#d4cdc5",
+              roughness: 0.65,
+              metalness: 0.04,
+              side: THREE.DoubleSide,
+            })
+          );
+          sleeve.position.set(potCx, potH / 2 + 0.001, potCz);
+          sleeve.castShadow = true;
+          sleeve.receiveShadow = true;
+          scene.add(sleeve);
+        }
+      },
+      undefined,
+      (err) => console.error("Failed to load miside-plant model:", err)
+    );
+
+    // Load Real MiSide Air Conditioner (Conder_148) above the left window
+    gltfLoader.load(
+      "/models/miside-ac.glb",
+      (gltf) => {
+        const ac = gltf.scene;
+        const box = new THREE.Box3().setFromObject(ac);
+        const size = box.getSize(new THREE.Vector3());
+        const width = Math.max(size.x, size.z) || 1;
+        const scale = 1.32 / width;
+        ac.scale.setScalar(scale);
+        if (size.x > size.z) {
+          ac.rotation.y = Math.PI / 2;
+        }
+        const scaledBox = new THREE.Box3().setFromObject(ac);
+        const center = scaledBox.getCenter(new THREE.Vector3());
+        ac.position.x += -2.99 - scaledBox.min.x;
+        ac.position.y += 3.24 - center.y;
+        ac.position.z += 0.92 - center.z;
+        ac.traverse((c) => {
+          const m = c as THREE.Mesh;
+          if (m.isMesh) {
+            m.castShadow = true;
+            m.receiveShadow = true;
+          }
+        });
+        scene.add(ac);
+      },
+      undefined,
+      (err) => console.error("Failed to load miside-ac model:", err)
+    );
+
     // Load Real 3D Christmas Decorations (Santa, Snowman, Bow, Stocking, Candy Cane, Baubles)
     gltfLoader.load(
       "/models/christmas-decor.glb",
@@ -2212,6 +2372,210 @@ export function WorkspaceScene() {
     pcGroup.position.set(-1.44, DESK_TOP_Y, -0.72);
     pcGroup.rotation.y = 0.16;
     scene.add(pcGroup);
+
+    // MiSide Decor Helper (Desk, PC Case Top, and Walls) with Box3 auto-orientation
+    const placeGlbDecor = (opts: {
+      url: string;
+      targetSize: number;
+      axis?: "y" | "maxXZ" | "maxXY";
+      orient?: "flatDesk" | "flatWall" | "upright";
+      pos: [number, number, number];
+      rotY?: number;
+      parent?: THREE.Object3D;
+      alignMinZ?: boolean;
+      alignMinX?: boolean;
+      colorOverride?: string;
+      onLoaded?: (holder: THREE.Group, worldBox: THREE.Box3) => void;
+    }) => {
+      gltfLoader.load(
+        opts.url,
+        (gltf) => {
+          const obj = gltf.scene;
+          const rotWrap = new THREE.Group();
+          rotWrap.add(obj);
+          rotWrap.updateMatrixWorld(true);
+
+          if (opts.orient) {
+            const b0 = new THREE.Box3().setFromObject(rotWrap);
+            const s0 = b0.getSize(new THREE.Vector3());
+            if (opts.orient === "flatDesk") {
+              // Make thinnest axis become Y (lying flat on desk)
+              if (s0.z <= s0.x && s0.z <= s0.y) {
+                rotWrap.rotation.x = -Math.PI / 2;
+              } else if (s0.x <= s0.y && s0.x <= s0.z) {
+                rotWrap.rotation.z = Math.PI / 2;
+              }
+            } else if (opts.orient === "flatWall") {
+              // Make thinnest axis become Z (lying flat against back wall)
+              if (s0.x <= s0.y && s0.x <= s0.z) {
+                rotWrap.rotation.y = -Math.PI / 2;
+              } else if (s0.y <= s0.x && s0.y <= s0.z) {
+                rotWrap.rotation.x = Math.PI / 2;
+              }
+            } else if (opts.orient === "upright") {
+              // Make longest axis become Y (standing upright)
+              if (s0.z >= s0.x && s0.z >= s0.y) {
+                rotWrap.rotation.x = -Math.PI / 2;
+              } else if (s0.x >= s0.y && s0.x >= s0.z) {
+                rotWrap.rotation.z = Math.PI / 2;
+              }
+            }
+          }
+
+          const wrap = new THREE.Group();
+          wrap.add(rotWrap);
+          if (opts.rotY) wrap.rotation.y = opts.rotY;
+          wrap.updateMatrixWorld(true);
+
+          const rawBox = new THREE.Box3().setFromObject(wrap);
+          const rawSize = rawBox.getSize(new THREE.Vector3());
+          const refDim =
+            opts.axis === "maxXZ"
+              ? Math.max(rawSize.x, rawSize.z) || 1
+              : opts.axis === "maxXY"
+                ? Math.max(rawSize.x, rawSize.y) || 1
+                : rawSize.y || 1;
+          wrap.scale.setScalar(opts.targetSize / refDim);
+          wrap.updateMatrixWorld(true);
+
+          const box = new THREE.Box3().setFromObject(wrap);
+          const center = box.getCenter(new THREE.Vector3());
+          wrap.position.set(
+            opts.alignMinX ? -box.min.x : -center.x,
+            -box.min.y,
+            opts.alignMinZ ? -box.min.z : -center.z
+          );
+
+          const holder = new THREE.Group();
+          holder.position.set(opts.pos[0], opts.pos[1], opts.pos[2]);
+          holder.add(wrap);
+          holder.traverse((c) => {
+            const m = c as THREE.Mesh;
+            if (m.isMesh) {
+              m.castShadow = true;
+              m.receiveShadow = true;
+              const mats = Array.isArray(m.material) ? m.material : [m.material];
+              mats.forEach((mat) => {
+                if (!mat) return;
+                if (mat.transparent && mat.opacity === 0) {
+                  mat.transparent = false;
+                  mat.opacity = 1;
+                }
+                if (opts.colorOverride && "color" in mat && (mat as THREE.MeshStandardMaterial).color) {
+                  (mat as THREE.MeshStandardMaterial).color.set(opts.colorOverride);
+                }
+              });
+            }
+          });
+          (opts.parent ?? scene).add(holder);
+          if (opts.onLoaded) {
+            holder.updateMatrixWorld(true);
+            opts.onLoaded(holder, new THREE.Box3().setFromObject(holder));
+          }
+        },
+        undefined,
+        (err) => console.error(`Failed to load ${opts.url}:`, err)
+      );
+    };
+
+    const pcCaseTopY = 0.03 + 0.79;
+    // 1. On top of PC Case
+    placeGlbDecor({ url: "/models/miside-cactus.glb", targetSize: 0.19, pos: [0, pcCaseTopY, -0.15], parent: pcGroup });
+    placeGlbDecor({ url: "/models/miside-airplane.glb", targetSize: 0.22, axis: "maxXZ", pos: [0, pcCaseTopY - 0.032, 0.15], rotY: 0.45, parent: pcGroup });
+
+    // 2. On the Desk
+    placeGlbDecor({
+      url: "/models/miside-coffee.glb",
+      targetSize: 0.14,
+      pos: [-0.88, DESK_TOP_Y, -0.16],
+      rotY: -0.4,
+      onLoaded: (holder) => {
+        let mugMesh: THREE.Mesh | null = null;
+        holder.traverse((c) => {
+          if ((c as THREE.Mesh).isMesh && !mugMesh) mugMesh = c as THREE.Mesh;
+        });
+        if (!mugMesh) return;
+        (mugMesh as THREE.Mesh).updateMatrixWorld(true);
+        // Raw mug bowl center is (0, 0, z) with outer radius ~0.0485 and height 0.111
+        const liquidCenter = new THREE.Vector3(0, 0, 0.088).applyMatrix4((mugMesh as THREE.Mesh).matrixWorld);
+        const coffeeLiquid = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.050, 0.050, 0.004, 28),
+          new THREE.MeshStandardMaterial({
+            color: "#3b1f12",
+            roughness: 0.14,
+            metalness: 0.06,
+          })
+        );
+        coffeeLiquid.position.copy(liquidCenter);
+        coffeeLiquid.receiveShadow = true;
+        scene.add(coffeeLiquid);
+      },
+    });
+
+    // 3. On the Walls (Shelf moved clear of curtain, with books on top)
+    placeGlbDecor({
+      url: "/models/miside-shelf.glb",
+      targetSize: 0.72,
+      axis: "maxXZ",
+      pos: [-2.99, 1.98, -0.92],
+      rotY: Math.PI / 2,
+      alignMinZ: true,
+      onLoaded: (_holder, worldBox) => {
+        const shelfTopY = worldBox.min.y + 0.142;
+        const shelfCenterX = (worldBox.min.x + worldBox.max.x) / 2;
+        const shelfCenterZ = (worldBox.min.z + worldBox.max.z) / 2;
+        const booksGroup = new THREE.Group();
+        booksGroup.position.set(shelfCenterX, shelfTopY, shelfCenterZ);
+
+        const bookSpecs = [
+          { w: 0.175, h: 0.27, t: 0.044, z: -0.24, color: "#e11d48", tilt: 0 },
+          { w: 0.17, h: 0.25, t: 0.040, z: -0.195, color: "#2563eb", tilt: 0 },
+          { w: 0.18, h: 0.28, t: 0.046, z: -0.148, color: "#f59e0b", tilt: 0 },
+          { w: 0.165, h: 0.24, t: 0.038, z: -0.104, color: "#8b5cf6", tilt: 0 },
+          { w: 0.175, h: 0.265, t: 0.042, z: -0.060, color: "#0ea5e9", tilt: 0 },
+          { w: 0.165, h: 0.245, t: 0.038, z: 0.005, color: "#10b981", tilt: 0.22 },
+        ];
+        const pagesMat = new THREE.MeshStandardMaterial({ color: "#f8fafc", roughness: 0.85 });
+        bookSpecs.forEach((b) => {
+          const book = new THREE.Group();
+          const coverMat = new THREE.MeshStandardMaterial({ color: b.color, roughness: 0.55 });
+          const cover = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.t), coverMat);
+          cover.position.y = b.h / 2;
+          cover.castShadow = true;
+          cover.receiveShadow = true;
+          book.add(cover);
+          const pages = new THREE.Mesh(new THREE.BoxGeometry(b.w - 0.012, b.h - 0.014, b.t - 0.010), pagesMat);
+          pages.position.set(0.007, b.h / 2, 0);
+          book.add(pages);
+          const tiltYOffset = b.tilt ? Math.sin(Math.abs(b.tilt)) * (b.t / 2) + 0.002 : 0;
+          book.position.set(0, tiltYOffset, b.z);
+          book.rotation.x = b.tilt;
+          booksGroup.add(book);
+        });
+
+        // 2 larger books stacked flat on the right side of the shelf
+        const flatStack = [
+          { w: 0.18, h: 0.24, t: 0.042, y: 0.021, z: 0.17, rotY: 0.08, color: "#ec4899" },
+          { w: 0.165, h: 0.22, t: 0.036, y: 0.060, z: 0.17, rotY: -0.14, color: "#14b8a6" },
+        ];
+        flatStack.forEach((b) => {
+          const book = new THREE.Group();
+          const coverMat = new THREE.MeshStandardMaterial({ color: b.color, roughness: 0.55 });
+          const cover = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.t, b.h), coverMat);
+          cover.castShadow = true;
+          cover.receiveShadow = true;
+          book.add(cover);
+          const pages = new THREE.Mesh(new THREE.BoxGeometry(b.w - 0.012, b.t - 0.010, b.h - 0.014), pagesMat);
+          pages.position.set(0.007, 0, 0);
+          book.add(pages);
+          book.position.set(0, b.y, b.z);
+          book.rotation.y = b.rotY;
+          booksGroup.add(book);
+        });
+
+        scene.add(booksGroup);
+      },
+    });
 
     // Build Tecware Nexus M White Outer Chassis (height = 2/3 of main VSP monitor above desk)
     const caseW = 0.36;
@@ -3111,7 +3475,10 @@ export function WorkspaceScene() {
       bezelMat.color.set("#0b0d14");
 
       mikuGroup.visible = true;
-      christmasGroup.visible = cfg.christmasEvent;
+      if (christmasGroup.visible !== cfg.christmasEvent) {
+        christmasGroup.visible = cfg.christmasEvent;
+        webglRenderer.shadowMap.needsUpdate = true;
+      }
 
       if (cfg.christmasEvent && cameraModeRef.current === "room") {
         fairyBulbs.forEach((b) => {
