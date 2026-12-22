@@ -124,7 +124,8 @@ export async function generateMetadata({
       },
     },
     icons: {
-      icon: "/images/character/avatar.jpg",
+      icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+      shortcut: "/icon.svg",
       apple: "/images/character/avatar.jpg",
     },
     verification: {

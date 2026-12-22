@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#111428" />
+      <stop offset="100%" stop-color="#07080f" />
+    </linearGradient>
+    <linearGradient id="ringGrad" x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7dd3fc" />
+      <stop offset="50%" stop-color="#a855f7" />
+      <stop offset="100%" stop-color="#ec4899" />
+    </linearGradient>
+    <linearGradient id="letterGrad" x1="16" y1="16" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#cbd5e1" />
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#bgGrad)" stroke="url(#ringGrad)" stroke-width="3" />
+  <!-- Stylized "I" -->
+  <rect x="16" y="18" width="6.5" height="28" rx="3.25" fill="url(#letterGrad)" />
+  <!-- Stylized "K" -->
+  <path d="M29 18H35.5V29.5L44.5 18H52L41 31.5L52.5 46H44.5L35.5 34V46H29V18Z" fill="url(#ringGrad)" />
+  <!-- Glowing status dot -->
+  <circle cx="19.25" cy="13.5" r="2.5" fill="#7dd3fc" />
+</svg>
