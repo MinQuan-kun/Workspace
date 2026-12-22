@@ -522,7 +522,11 @@ export function IkkunOS({
     ];
 
   const desktopIcons = (
-    variant === "laptop" ? laptopDesktopIcons : mainDesktopIcons
+    variant === "laptop"
+      ? laptopDesktopIcons
+      : mobileMode
+        ? [...mainDesktopIcons, ...laptopDesktopIcons]
+        : mainDesktopIcons
   ).filter((item) => !rigConfig.hiddenApps.includes(item.id));
 
   const activeCustomGame = customGames.find((g) => g.id === selectedGameTab);
@@ -624,7 +628,7 @@ export function IkkunOS({
           <div
             className={
               mobileMode
-                ? "grid grid-cols-3 gap-3 content-start items-start self-start w-full"
+                ? "grid grid-cols-3 sm:grid-cols-4 gap-3 content-start items-start self-start w-full"
                 : "grid grid-flow-col grid-rows-4 auto-rows-max items-start content-start self-start gap-3 shrink-0"
             }
           >
@@ -650,7 +654,7 @@ export function IkkunOS({
                       }
                       : undefined
                   }
-                  className={`w-24 self-start flex flex-col items-center justify-start gap-1.5 px-2 py-2 rounded-xl transition-all cursor-pointer border ${selected
+                  className={`${mobileMode ? "w-full" : "w-24"} self-start flex flex-col items-center justify-start gap-1.5 px-2 py-2 rounded-xl transition-all cursor-pointer border ${selected
                     ? "shadow-lg"
                     : "hover:bg-white/10 hover:border-white/20 border-transparent"
                     }`}
@@ -683,7 +687,7 @@ export function IkkunOS({
         {activeApp && (
           <div
             onClick={(e) => e.stopPropagation()}
-            className={`flex-1 bg-[#0d0f1d]/95 border border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.85)] flex flex-col overflow-hidden ${isMaximized ? "h-full w-full rounded-none border-0" : "rounded-xl"
+            className={`flex-1 bg-[#0d0f1d]/95 border border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.85)] flex flex-col overflow-hidden ${isMaximized || mobileMode ? "h-full w-full rounded-none border-0" : "rounded-xl"
               }`}
           >
             {/* Windows Title Bar */}
@@ -721,6 +725,7 @@ export function IkkunOS({
                 >
                   <Minus className="h-3.5 w-3.5" />
                 </button>
+                {!mobileMode && (
                 <button
                   type="button"
                   onClick={() => {
@@ -753,6 +758,7 @@ export function IkkunOS({
                     <Square className="h-3 w-3" />
                   )}
                 </button>
+                )}
                 <button
                   type="button"
                   onClick={() => closeApp(activeApp)}
@@ -773,8 +779,12 @@ export function IkkunOS({
                 activeApp === "game-platformer" ||
                 activeApp === "game-usagimon" ||
                 activeApp === "game-mikupix"
-                ? "p-4 flex flex-col"
-                : "p-5"
+                ? mobileMode
+                  ? "p-2.5 flex flex-col"
+                  : "p-4 flex flex-col"
+                : mobileMode
+                  ? "p-3"
+                  : "p-5"
                 }`}
             >
               {/* 1. GAMES (INDIVIDUAL GAME APPS + REPO GAMES) */}
@@ -786,7 +796,7 @@ export function IkkunOS({
                   <div className="flex-1 flex flex-col gap-3 min-h-0">
                     {activeApp === "games" && (
                       <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
-                        <div className="flex flex-wrap gap-2">
+                        <div className={mobileMode ? "flex items-center gap-2 overflow-x-auto pb-1 w-full" : "flex flex-wrap gap-2"}>
                           <button
                             type="button"
                             onClick={() => {
@@ -871,7 +881,7 @@ export function IkkunOS({
                     {showAddGame && (
                       <form
                         onSubmit={handleAddCustomGame}
-                        className="rounded-xl bg-[#15182d] border border-[#7dd3fc]/30 p-4 grid grid-cols-2 gap-3"
+                        className={`rounded-xl bg-[#15182d] border border-[#7dd3fc]/30 p-4 grid gap-3 ${mobileMode ? "grid-cols-1" : "grid-cols-2"}`}
                       >
                         <input
                           type="text"
@@ -1272,9 +1282,9 @@ export function IkkunOS({
 
                     {musicMode === "playlist" ? (
                       activeTrack ? (
-                        <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
+                        <div className={mobileMode ? "flex-1 min-h-0 flex flex-col gap-3 overflow-y-auto" : "flex-1 min-h-0 grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch"}>
                           {/* LEFT COLUMN: Spinning Vinyl Disc Turntable */}
-                          <div className="md:col-span-7 relative overflow-hidden rounded-2xl border border-white/15 bg-[#090c18] shadow-2xl p-5 flex flex-col items-center justify-between gap-4">
+                          <div className={`${mobileMode ? "p-3.5 gap-3 shrink-0" : "md:col-span-7 p-5 gap-4"} relative overflow-hidden rounded-2xl border border-white/15 bg-[#090c18] shadow-2xl flex flex-col items-center justify-between`}>
                             <img
                               src={activeTrack.cover}
                               alt=""
@@ -1301,11 +1311,11 @@ export function IkkunOS({
                             {/* Centerpiece Spinning Vinyl Disc + Tonearm */}
                             <div className="relative z-10 my-auto flex items-center justify-center">
                               <div
-                                className={`absolute h-48 w-48 rounded-full bg-gradient-to-tr from-[#ec4899]/35 via-[#a855f7]/25 to-[#38bdf8]/35 blur-xl transition-opacity duration-500 ${isAudioPlaying ? "opacity-100" : "opacity-35"
+                                className={`absolute ${mobileMode ? "h-36 w-36" : "h-48 w-48"} rounded-full bg-gradient-to-tr from-[#ec4899]/35 via-[#a855f7]/25 to-[#38bdf8]/35 blur-xl transition-opacity duration-500 ${isAudioPlaying ? "opacity-100" : "opacity-35"
                                   }`}
                               />
                               <div
-                                className="relative h-48 w-48 sm:h-52 sm:w-52 rounded-full p-3 shadow-[0_14px_40px_rgba(0,0,0,0.75)] border border-white/15 flex items-center justify-center animate-[spin_9s_linear_infinite]"
+                                className={`relative ${mobileMode ? "h-36 w-36" : "h-48 w-48 sm:h-52 sm:w-52"} rounded-full p-3 shadow-[0_14px_40px_rgba(0,0,0,0.75)] border border-white/15 flex items-center justify-center animate-[spin_9s_linear_infinite]`}
                                 style={{
                                   animationPlayState: isAudioPlaying ? "running" : "paused",
                                   background:
@@ -1315,7 +1325,7 @@ export function IkkunOS({
                                 <div className="pointer-events-none absolute inset-2 rounded-full border border-white/10" />
                                 <div className="pointer-events-none absolute inset-5 rounded-full border border-white/5" />
                                 <div className="pointer-events-none absolute inset-8 rounded-full border border-white/10" />
-                                <div className="relative h-24 w-24 sm:h-28 sm:w-28 rounded-full overflow-hidden border-4 border-[#13172b] shadow-inner">
+                                <div className={`relative ${mobileMode ? "h-16 w-16" : "h-24 w-24 sm:h-28 sm:w-28"} rounded-full overflow-hidden border-4 border-[#13172b] shadow-inner`}>
                                   <img
                                     src={activeTrack.cover}
                                     alt={activeTrack.title}
@@ -1329,7 +1339,7 @@ export function IkkunOS({
                                   }`}
                               >
                                 <div className="h-4 w-4 rounded-full bg-[#cbd5e1] border-2 border-[#090c18] shadow ml-auto" />
-                                <div className="w-1 h-24 bg-gradient-to-b from-[#cbd5e1] to-[#64748b] rounded-full mx-auto -mt-1 rotate-[12deg] origin-top shadow" />
+                                <div className={`w-1 ${mobileMode ? "h-16" : "h-24"} bg-gradient-to-b from-[#cbd5e1] to-[#64748b] rounded-full mx-auto -mt-1 rotate-[12deg] origin-top shadow`} />
                               </div>
                             </div>
 
@@ -1489,7 +1499,7 @@ export function IkkunOS({
                           </div>
 
                           {/* RIGHT COLUMN: Full-height Playlist Queue */}
-                          <div className="md:col-span-5 rounded-2xl bg-[#090c18]/90 border border-white/10 p-3 flex flex-col gap-2 min-h-0">
+                          <div className={`${mobileMode ? "shrink-0 min-h-[220px]" : "md:col-span-5 min-h-0"} rounded-2xl bg-[#090c18]/90 border border-white/10 p-3 flex flex-col gap-2`}>
                             <div className="px-1.5 py-1 flex items-center justify-between border-b border-white/10 pb-2 shrink-0">
                               <span className="font-mono text-[11px] uppercase tracking-wider text-white font-semibold">
                                 {locale === "vi" ? "Danh sách phát" : "Playlist"}
@@ -1928,8 +1938,8 @@ export function IkkunOS({
       )}
 
       {/* Windows 11-style Taskbar */}
-      <div className="relative z-20 h-12 px-4 bg-[#0a0d19]/95 border-t border-white/15 flex items-center justify-between">
-        <div className="flex items-center gap-2">
+      <div className={`relative z-20 h-12 ${mobileMode ? "px-2.5 gap-2" : "px-4"} bg-[#0a0d19]/95 border-t border-white/15 flex items-center justify-between`}>
+        <div className="flex items-center gap-2 min-w-0 flex-1">
           {/* Windows Start Button */}
           <button
             type="button"
@@ -1955,7 +1965,7 @@ export function IkkunOS({
 
           {openTabs.length > 0 && <div className="h-5 w-px bg-white/10 mx-1" />}
 
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 min-w-0 overflow-x-auto">
             {openTabs.map((tabId) => {
               const item = desktopIcons.find((d) => d.id === tabId);
               if (!item) return null;
@@ -1990,7 +2000,7 @@ export function IkkunOS({
                   ) : (
                     IconComp && <IconComp className="h-3.5 w-3.5 text-[#7dd3fc]" />
                   )}
-                  <span>{item.label}</span>
+                  {!mobileMode && <span>{item.label}</span>}
                   <span
                     className={`absolute bottom-0.5 left-1/2 -translate-x-1/2 h-0.5 rounded-full transition-all ${isActive ? "w-4 bg-[#7dd3fc]" : "w-1.5 bg-[#94a3b8]/70"
                       }`}

@@ -435,6 +435,19 @@ function createWallPlasterTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+function detectMobileDevice(): boolean {
+  if (typeof window === "undefined") return false;
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const coarsePointer = window.matchMedia?.("(pointer: coarse)").matches ?? false;
+  const hasTouch = navigator.maxTouchPoints > 0 || "ontouchstart" in window;
+  if (w < 768) return true;
+  if (h <= 520 && w <= 960) return true;
+  if ((coarsePointer || hasTouch) && Math.min(w, h) < 768) return true;
+  if (coarsePointer && w <= 1024) return true;
+  return false;
+}
+
 export function WorkspaceScene() {
   const locale = (useLocale() === "vi" ? "vi" : "en") as "en" | "vi";
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -467,6 +480,7 @@ export function WorkspaceScene() {
   const wallLightOnRef = useRef(true);
   const timeModeRef = useRef<TimeMode>("auto");
   const isLoadingRef = useRef(true);
+  const isMobileViewRef = useRef(false);
   const lastHoverEnterRef = useRef(0);
   const lastHoverExitRef = useRef(0);
   const hasEnteredMonitorRef = useRef(false);
@@ -480,11 +494,20 @@ export function WorkspaceScene() {
 
   useEffect(() => {
     const syncViewport = () => {
-      setIsMobileView(window.innerWidth < 768);
+      const mobile = detectMobileDevice();
+      isMobileViewRef.current = mobile;
+      setIsMobileView(mobile);
     };
     syncViewport();
+    const coarseMq = window.matchMedia?.("(pointer: coarse)");
     window.addEventListener("resize", syncViewport);
-    return () => window.removeEventListener("resize", syncViewport);
+    window.addEventListener("orientationchange", syncViewport);
+    coarseMq?.addEventListener?.("change", syncViewport);
+    return () => {
+      window.removeEventListener("resize", syncViewport);
+      window.removeEventListener("orientationchange", syncViewport);
+      coarseMq?.removeEventListener?.("change", syncViewport);
+    };
   }, []);
 
   useEffect(() => {
@@ -505,15 +528,6 @@ export function WorkspaceScene() {
   useEffect(() => {
     isLoadingRef.current = isLoading;
   }, [isLoading]);
-
-  useEffect(() => {
-    const syncViewport = () => {
-      setIsMobileView(window.innerWidth < 768);
-    };
-    syncViewport();
-    window.addEventListener("resize", syncViewport);
-    return () => window.removeEventListener("resize", syncViewport);
-  }, []);
 
   useEffect(() => {
     const id = setTimeout(() => {
@@ -557,15 +571,6 @@ export function WorkspaceScene() {
   }, []);
 
   useEffect(() => {
-    const syncViewport = () => {
-      setIsMobileView(window.innerWidth < 768);
-    };
-    syncViewport();
-    window.addEventListener("resize", syncViewport);
-    return () => window.removeEventListener("resize", syncViewport);
-  }, []);
-
-  useEffect(() => {
     if (cameraModeRef.current !== "room" && cameraMode === "room") {
       returningToRoomRef.current = true;
     }
@@ -601,15 +606,6 @@ export function WorkspaceScene() {
   }, [cameraMode, isMobileView]);
 
   useEffect(() => {
-    const syncViewport = () => {
-      setIsMobileView(window.innerWidth < 768);
-    };
-    syncViewport();
-    window.addEventListener("resize", syncViewport);
-    return () => window.removeEventListener("resize", syncViewport);
-  }, []);
-
-  useEffect(() => {
     rigConfigRef.current = rigConfig;
     soundEngine.enabled = rigConfig.soundEnabled && rigConfig.soundVolume > 0;
     soundEngine.volume = rigConfig.soundVolume / 100;
@@ -627,7 +623,7 @@ export function WorkspaceScene() {
     const scene = new THREE.Scene();
     scene.fog = new THREE.FogExp2("#131c31", 0.012);
 
-    const isMobile = width < 768;
+    const isMobile = detectMobileDevice();
     const aspect = width / Math.max(1, height);
     const camera = new THREE.PerspectiveCamera(
       isMobile ? 52 : 42,
@@ -1553,7 +1549,7 @@ export function WorkspaceScene() {
     const setHoverPill = (label: string | null, clientX = 0, clientY = 0) => {
       const el = hoverPillRef.current;
       if (!el) return;
-      if (!label || window.innerWidth < 768) {
+      if (!label || isMobileViewRef.current) {
         el.style.display = "none";
         return;
       }
@@ -2126,7 +2122,7 @@ export function WorkspaceScene() {
 
     // Load Real MiSide Potted Plant (Plant 1_249) in the left corner
     gltfLoader.load(
-      "/models/miside-plant.glb",
+      "/models/miside-plant.glb?v=2",
       (gltf) => {
         const plant = gltf.scene;
         const box = new THREE.Box3().setFromObject(plant);
@@ -3241,7 +3237,7 @@ export function WorkspaceScene() {
       if (!container) return;
       const w = container.clientWidth;
       const h = container.clientHeight;
-      camera.fov = w < 768 ? 52 : 40;
+      camera.fov = detectMobileDevice() ? 52 : 40;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       webglRenderer.setSize(w, h);
@@ -3655,7 +3651,7 @@ export function WorkspaceScene() {
           lastLaptopCssMode = null;
         });
       }
-      const showLaptopCss = mode === "laptop" && window.innerWidth >= 768;
+      const showLaptopCss = mode === "laptop" && !isMobileViewRef.current;
       if (laptopCssObj && laptopCssObj.visible !== showLaptopCss) {
         laptopCssObj.visible = showLaptopCss;
         markCssDirty();
