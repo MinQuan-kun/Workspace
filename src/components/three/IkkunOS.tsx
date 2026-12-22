@@ -194,6 +194,26 @@ export function IkkunOS({
     }
   };
 
+  const handlePrevTrack = () => {
+    const el = audioRef.current;
+    const curSec = Math.floor(el ? el.currentTime : audioProgress.current);
+    if (curSec > 0) {
+      if (el) {
+        el.currentTime = 0;
+        if (!el.paused) {
+          void el.play().catch(() => { });
+        }
+      }
+      setAudioProgress((p) => ({ ...p, current: 0 }));
+    } else if (playlistTracks.length > 0) {
+      pauseYtIfActive();
+      shouldAutoPlayNextRef.current = true;
+      setCurrentTrackIdx(
+        (prev) => (prev - 1 + playlistTracks.length) % playlistTracks.length
+      );
+    }
+  };
+
   const togglePlaylistPlay = () => {
     const el = audioRef.current;
     if (!el) return;
@@ -595,8 +615,8 @@ export function IkkunOS({
       <div
         onClick={() => setStartMenuOpen(false)}
         className={`relative z-10 flex-1 overflow-hidden ${activeApp && (isMaximized || mobileMode)
-            ? "p-2 flex flex-col"
-            : "p-4 sm:p-5 flex gap-5"
+          ? "p-2 flex flex-col"
+          : "p-4 sm:p-5 flex gap-5"
           }`}
       >
         {/* Windows Desktop Shortcut Icons Grid */}
@@ -1210,7 +1230,7 @@ export function IkkunOS({
                 const effectiveVol = Math.round((masterVol * trackVolume) / 100);
                 return (
                   <div className="flex-1 min-h-0 flex flex-col gap-3">
-                    {/* Top Mode Switcher + Repeat Toggle */}
+                    {/* Top Mode Switcher */}
                     <div className="flex flex-wrap items-center justify-between gap-2.5 shrink-0">
                       <div className="inline-flex rounded-2xl bg-[#090c18]/90 border border-white/10 p-1 shadow-inner">
                         <button
@@ -1220,8 +1240,8 @@ export function IkkunOS({
                             soundEngine.playClick();
                           }}
                           className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 font-mono text-xs transition-all cursor-pointer ${musicMode === "playlist"
-                              ? "bg-gradient-to-r from-[#ec4899] via-[#a855f7] to-[#6366f1] text-white font-semibold shadow-[0_2px_12px_rgba(236,72,153,0.35)]"
-                              : "text-[#94a3b8] hover:text-white"
+                            ? "bg-gradient-to-r from-[#ec4899] via-[#a855f7] to-[#6366f1] text-white font-semibold shadow-[0_2px_12px_rgba(236,72,153,0.35)]"
+                            : "text-[#94a3b8] hover:text-white"
                             }`}
                         >
                           <ListMusic className="h-3.5 w-3.5" />
@@ -1238,8 +1258,8 @@ export function IkkunOS({
                             soundEngine.playClick();
                           }}
                           className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 font-mono text-xs transition-all cursor-pointer ${musicMode === "youtube"
-                              ? "bg-gradient-to-r from-[#ef4444] via-[#ec4899] to-[#a855f7] text-white font-semibold shadow-[0_2px_12px_rgba(239,68,68,0.35)]"
-                              : "text-[#94a3b8] hover:text-white"
+                            ? "bg-gradient-to-r from-[#ef4444] via-[#ec4899] to-[#a855f7] text-white font-semibold shadow-[0_2px_12px_rgba(239,68,68,0.35)]"
+                            : "text-[#94a3b8] hover:text-white"
                             }`}
                         >
                           <Link2 className="h-3.5 w-3.5" />
@@ -1248,42 +1268,6 @@ export function IkkunOS({
                           </span>
                         </button>
                       </div>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setRepeatOne((p) => !p);
-                          soundEngine.playClick();
-                        }}
-                        title={
-                          locale === "vi"
-                            ? repeatOne
-                              ? "Đang lặp lại 1 bài"
-                              : "Đang phát vòng lặp cả danh sách"
-                            : repeatOne
-                              ? "Repeat One: ON"
-                              : "Loop Playlist: ON"
-                        }
-                        className={`inline-flex items-center gap-1.5 rounded-2xl px-3.5 py-1.5 font-mono text-xs border transition-all cursor-pointer ${repeatOne
-                            ? "bg-[#ec4899]/20 border-[#ec4899]/60 text-[#f9a8d4] shadow-[0_0_14px_rgba(236,72,153,0.25)]"
-                            : "bg-[#090c18]/80 border-white/10 text-[#cbd5e1] hover:bg-white/10"
-                          }`}
-                      >
-                        {repeatOne ? (
-                          <Repeat1 className="h-3.5 w-3.5 text-[#f472b6]" />
-                        ) : (
-                          <Repeat className="h-3.5 w-3.5 text-[#38bdf8]" />
-                        )}
-                        <span>
-                          {repeatOne
-                            ? locale === "vi"
-                              ? "Lặp 1 bài"
-                              : "Replay 1"
-                            : locale === "vi"
-                              ? "Lặp danh sách"
-                              : "Loop All"}
-                        </span>
-                      </button>
                     </div>
 
                     {musicMode === "playlist" ? (
@@ -1299,7 +1283,7 @@ export function IkkunOS({
                             />
                             <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0d1022]/70 via-[#10142a]/80 to-[#080a14]/95" />
 
-                            {/* Top Status + Song Volume Slider */}
+                            {/* Top Status */}
                             <div className="relative z-10 w-full flex flex-wrap items-center justify-between gap-2">
                               <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 font-mono text-[10px] text-[#f9a8d4]">
                                 <span
@@ -1310,18 +1294,6 @@ export function IkkunOS({
                                   {locale === "vi"
                                     ? `Bài ${safeTrackIdx + 1} / ${playlistTracks.length}`
                                     : `Track ${safeTrackIdx + 1} / ${playlistTracks.length}`}
-                                </span>
-                              </span>
-
-                              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 font-mono text-[10px] text-[#7dd3fc]">
-                                <span>
-                                  {repeatOne
-                                    ? locale === "vi"
-                                      ? "Lặp 1 bài"
-                                      : "Repeat 1"
-                                    : locale === "vi"
-                                      ? "Phát danh sách"
-                                      : "Playlist Loop"}
                                 </span>
                               </span>
                             </div>
@@ -1374,13 +1346,7 @@ export function IkkunOS({
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    pauseYtIfActive();
-                                    shouldAutoPlayNextRef.current = true;
-                                    setCurrentTrackIdx(
-                                      (prev) =>
-                                        (prev - 1 + playlistTracks.length) %
-                                        playlistTracks.length
-                                    );
+                                    handlePrevTrack();
                                     soundEngine.playClick();
                                   }}
                                   title={locale === "vi" ? "Bài trước" : "Previous"}
@@ -1550,8 +1516,8 @@ export function IkkunOS({
                                       soundEngine.playClick();
                                     }}
                                     className={`w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-all cursor-pointer border ${isActive
-                                        ? "bg-gradient-to-r from-[#ec4899]/20 via-[#a855f7]/15 to-transparent border-[#ec4899]/45 text-white shadow-sm"
-                                        : "border-transparent hover:bg-white/5 text-[#cbd5e1]"
+                                      ? "bg-gradient-to-r from-[#ec4899]/20 via-[#a855f7]/15 to-transparent border-[#ec4899]/45 text-white shadow-sm"
+                                      : "border-transparent hover:bg-white/5 text-[#cbd5e1]"
                                       }`}
                                   >
                                     <span className="font-mono text-[11px] text-[#94a3b8] w-4 text-center shrink-0">
@@ -1747,8 +1713,8 @@ export function IkkunOS({
                                   </div>
                                   <span
                                     className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-mono text-[10px] border shrink-0 ${rigConfig.soundEnabled
-                                        ? "bg-[#38bdf8]/10 border-[#38bdf8]/30 text-[#7dd3fc]"
-                                        : "bg-white/5 border-white/10 text-[#64748b]"
+                                      ? "bg-[#38bdf8]/10 border-[#38bdf8]/30 text-[#7dd3fc]"
+                                      : "bg-white/5 border-white/10 text-[#64748b]"
                                       }`}
                                   >
                                     {rigConfig.soundEnabled ? (

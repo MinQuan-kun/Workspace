@@ -15,7 +15,6 @@ import {
 import { useLocale } from "next-intl";
 import {
   ArrowLeft,
-  Lightbulb,
   Moon,
   Sliders,
   Sun,
@@ -477,6 +476,7 @@ export function WorkspaceScene() {
   const cssElRef = useRef<HTMLElement | null>(null);
   const osMountElRef = useRef<HTMLDivElement | null>(null);
   const laptopOsMountElRef = useRef<HTMLDivElement | null>(null);
+  const hoverPillRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const syncViewport = () => {
@@ -571,6 +571,9 @@ export function WorkspaceScene() {
     }
     if (cameraMode !== "room") {
       returningToRoomRef.current = false;
+      if (hoverPillRef.current) {
+        hoverPillRef.current.style.display = "none";
+      }
     }
     cameraModeRef.current = cameraMode;
     if (cameraMode === "monitor" || cameraMode === "laptop") {
@@ -896,6 +899,54 @@ export function WorkspaceScene() {
     const wallWashLight = new THREE.PointLight("#fff2d6", 5.8, 6.8, 1.5);
     wallWashLight.position.set(0.1, 3.25, -1.15);
     scene.add(wallWashLight);
+
+    // 3D Wall Light Switch on the back wall (toggles wallWashLight + wallLightTube)
+    const lightSwitchGroup = new THREE.Group();
+    lightSwitchGroup.position.set(-1.95, 1.68, -1.435);
+    scene.add(lightSwitchGroup);
+
+    const switchPlateMat = new THREE.MeshStandardMaterial({
+      color: "#f8fafc",
+      roughness: 0.4,
+      metalness: 0.05,
+    });
+    const switchPlate = new THREE.Mesh(
+      new THREE.BoxGeometry(0.14, 0.21, 0.024),
+      switchPlateMat
+    );
+    switchPlate.castShadow = true;
+    switchPlate.receiveShadow = true;
+    lightSwitchGroup.add(switchPlate);
+
+    const switchBezel = new THREE.Mesh(
+      new THREE.BoxGeometry(0.088, 0.135, 0.014),
+      new THREE.MeshStandardMaterial({ color: "#cbd5e1", roughness: 0.5 })
+    );
+    switchBezel.position.set(0, 0, 0.014);
+    lightSwitchGroup.add(switchBezel);
+
+    const switchPaddle = new THREE.Mesh(
+      new THREE.BoxGeometry(0.072, 0.115, 0.024),
+      new THREE.MeshStandardMaterial({ color: "#e2e8f0", roughness: 0.35 })
+    );
+    switchPaddle.position.set(0, 0, 0.022);
+    switchPaddle.rotation.x = -0.22;
+    lightSwitchGroup.add(switchPaddle);
+
+    const switchLedMat = new THREE.MeshBasicMaterial({ color: "#fbbf24" });
+    const switchLed = new THREE.Mesh(
+      new THREE.BoxGeometry(0.036, 0.008, 0.006),
+      switchLedMat
+    );
+    switchLed.position.set(0, 0.036, 0.014);
+    switchPaddle.add(switchLed);
+
+    const lightSwitchHit = new THREE.Mesh(
+      new THREE.BoxGeometry(0.24, 0.30, 0.12),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    lightSwitchHit.position.set(0, 0, 0.03);
+    lightSwitchGroup.add(lightSwitchHit);
 
     // 3D Window on the Left Wall
     const windowGroup = new THREE.Group();
@@ -1368,6 +1419,10 @@ export function WorkspaceScene() {
     laptopOsMountElRef.current = laptopOsMount;
     setLaptopOsContainer(laptopOsMount);
     let laptopScreenHole: THREE.Mesh | null = null;
+    let laptopCssObj: CSS3DObject | null = null;
+    let laptopWallpaperTex: THREE.Texture | null = null;
+    let activeLaptopWallpaperUrl = "";
+    let lastLaptopCssMode: boolean | null = null;
     const laptopCamPos = new THREE.Vector3(1.12, 1.15, 0.25);
     const laptopTarget = new THREE.Vector3(1.48, 1.05, -0.44);
 
@@ -1469,6 +1524,24 @@ export function WorkspaceScene() {
         setCameraMode("laptop");
         return;
       }
+      if (raycaster.intersectObject(lightSwitchHit, false).length > 0) {
+        const nextOn = !wallLightOnRef.current;
+        wallLightOnRef.current = nextOn;
+        setWallLightOn(nextOn);
+        soundEngine.playClick();
+        setHoverPill(
+          locale === "vi"
+            ? nextOn
+              ? "Tắt đèn"
+              : "Bật đèn"
+            : nextOn
+              ? "Turn Off"
+              : "Turn On",
+          e.clientX,
+          e.clientY
+        );
+        return;
+      }
       if (wallArtLeftMesh && raycaster.intersectObject(wallArtLeftMesh, false).length > 0) {
         setCameraMode("posterLeft");
         return;
@@ -1477,9 +1550,24 @@ export function WorkspaceScene() {
         setCameraMode("posterRight");
       }
     };
+    const setHoverPill = (label: string | null, clientX = 0, clientY = 0) => {
+      const el = hoverPillRef.current;
+      if (!el) return;
+      if (!label || window.innerWidth < 768) {
+        el.style.display = "none";
+        return;
+      }
+      el.textContent = label;
+      el.style.display = "inline-flex";
+      const x = Math.min(window.innerWidth - 150, clientX + 14);
+      const y = Math.max(12, clientY - 34);
+      el.style.left = `${x}px`;
+      el.style.top = `${y}px`;
+    };
     let lastPointerRayTs = 0;
     const onCanvasPointerMove = (e: PointerEvent) => {
       if (isDraggingCurtain) {
+        setHoverPill(null);
         const dx = e.clientX - dragStartClientX;
         if (Math.abs(dx) > 4) curtainDidDrag = true;
         const delta = dx / 180;
@@ -1490,9 +1578,12 @@ export function WorkspaceScene() {
         curtainOpenTarget = Math.max(0, Math.min(1, nextVal));
         return;
       }
-      if (e.pointerType === "touch") return;
+      if (e.pointerType === "touch") {
+        setHoverPill(null);
+        return;
+      }
       const nowTs = performance.now();
-      if (nowTs - lastPointerRayTs < 50) return;
+      if (nowTs - lastPointerRayTs < 40) return;
       lastPointerRayTs = nowTs;
       if (
         isLoadingRef.current ||
@@ -1500,6 +1591,7 @@ export function WorkspaceScene() {
         e.buttons !== 0 ||
         Date.now() - lastHoverExitRef.current < 750
       ) {
+        setHoverPill(null);
         return;
       }
       const rect = webglRenderer.domElement.getBoundingClientRect();
@@ -1513,6 +1605,26 @@ export function WorkspaceScene() {
         raycaster.intersectObject(rightCurtainPanel, true).length > 0
       ) {
         document.body.style.cursor = "grab";
+        setHoverPill(
+          locale === "vi" ? "Kéo / Bấm rèm" : "Slide Curtain",
+          e.clientX,
+          e.clientY
+        );
+        return;
+      }
+      if (raycaster.intersectObject(lightSwitchHit, false).length > 0) {
+        document.body.style.cursor = "pointer";
+        setHoverPill(
+          locale === "vi"
+            ? wallLightOnRef.current
+              ? "Tắt đèn"
+              : "Bật đèn"
+            : wallLightOnRef.current
+              ? "Turn Off"
+              : "Turn On",
+          e.clientX,
+          e.clientY
+        );
         return;
       }
       if (
@@ -1520,106 +1632,29 @@ export function WorkspaceScene() {
         (wallArtRightMesh && raycaster.intersectObject(wallArtRightMesh, false).length > 0)
       ) {
         document.body.style.cursor = "pointer";
+        setHoverPill(locale === "vi" ? "Xem" : "View", e.clientX, e.clientY);
         return;
       }
-      if (document.body.style.cursor === "grab" || document.body.style.cursor === "pointer") {
-        document.body.style.cursor = "";
-      }
       if (raycaster.intersectObject(screenHole, false).length > 0) {
-        lastHoverEnterRef.current = Date.now();
-        hasEnteredMonitorRef.current = true;
-        setCameraMode("monitor");
+        document.body.style.cursor = "pointer";
+        setHoverPill(locale === "vi" ? "Dùng" : "Use", e.clientX, e.clientY);
         return;
       }
       if (
         laptopScreenHole &&
         raycaster.intersectObject(laptopScreenHole, false).length > 0
       ) {
-        lastHoverEnterRef.current = Date.now();
-        hasEnteredMonitorRef.current = true;
-        setCameraMode("laptop");
-      }
-    };
-    let hoverExitTimer: ReturnType<typeof setTimeout> | null = null;
-    const cancelHoverExit = () => {
-      if (hoverExitTimer) {
-        clearTimeout(hoverExitTimer);
-        hoverExitTimer = null;
-      }
-    };
-    const isInsideProjectedScreen = (
-      mesh: THREE.Object3D,
-      clientX: number,
-      clientY: number,
-      padPx = 90
-    ) => {
-      const rect = webglRenderer.domElement.getBoundingClientRect();
-      const box = new THREE.Box3().setFromObject(mesh);
-      const pts = [
-        new THREE.Vector3(box.min.x, box.min.y, box.min.z),
-        new THREE.Vector3(box.min.x, box.min.y, box.max.z),
-        new THREE.Vector3(box.min.x, box.max.y, box.min.z),
-        new THREE.Vector3(box.min.x, box.max.y, box.max.z),
-        new THREE.Vector3(box.max.x, box.min.y, box.min.z),
-        new THREE.Vector3(box.max.x, box.min.y, box.max.z),
-        new THREE.Vector3(box.max.x, box.max.y, box.min.z),
-        new THREE.Vector3(box.max.x, box.max.y, box.max.z),
-      ];
-      let minX = Infinity;
-      let maxX = -Infinity;
-      let minY = Infinity;
-      let maxY = -Infinity;
-      for (const p of pts) {
-        p.project(camera);
-        const sx = (p.x * 0.5 + 0.5) * rect.width + rect.left;
-        const sy = (-p.y * 0.5 + 0.5) * rect.height + rect.top;
-        minX = Math.min(minX, sx);
-        maxX = Math.max(maxX, sx);
-        minY = Math.min(minY, sy);
-        maxY = Math.max(maxY, sy);
-      }
-      return (
-        clientX >= minX - padPx &&
-        clientX <= maxX + padPx &&
-        clientY >= minY - padPx &&
-        clientY <= maxY + padPx
-      );
-    };
-    const onWindowPointerMove = (e: PointerEvent) => {
-      if (e.pointerType === "touch" || window.innerWidth < 768) return;
-      const mode = cameraModeRef.current;
-      if (mode !== "monitor" && mode !== "laptop") return;
-      if (e.buttons !== 0 || Date.now() - lastHoverEnterRef.current < 850) {
+        document.body.style.cursor = "pointer";
+        setHoverPill(locale === "vi" ? "Dùng" : "Use", e.clientX, e.clientY);
         return;
       }
-      const targetEl = e.target as HTMLElement | null;
-      if (
-        targetEl &&
-        (osMount.contains(targetEl) ||
-          laptopOsMount.contains(targetEl) ||
-          targetEl.closest?.("[data-workspace-hud='true']"))
-      ) {
-        cancelHoverExit();
-        return;
+      setHoverPill(null);
+      if (document.body.style.cursor === "grab" || document.body.style.cursor === "pointer") {
+        document.body.style.cursor = "";
       }
-      const activePlane = mode === "monitor" ? screenHole : laptopScreenHole;
-      if (
-        activePlane &&
-        isInsideProjectedScreen(activePlane, e.clientX, e.clientY, 90)
-      ) {
-        cancelHoverExit();
-        return;
-      }
-      if (!hoverExitTimer) {
-        hoverExitTimer = setTimeout(() => {
-          hoverExitTimer = null;
-          if (cameraModeRef.current === mode) {
-            lastHoverExitRef.current = Date.now();
-            hasEnteredMonitorRef.current = false;
-            setCameraMode("room");
-          }
-        }, 260);
-      }
+    };
+    const onCanvasPointerLeave = () => {
+      setHoverPill(null);
     };
     const onWindowPointerUp = () => {
       if (!isDraggingCurtain) return;
@@ -1630,10 +1665,29 @@ export function WorkspaceScene() {
       controls.enabled = true;
       document.body.style.cursor = "";
     };
+    const onCssPointerUp = (e: PointerEvent) => {
+      const mode = cameraModeRef.current;
+      if (mode !== "monitor" && mode !== "laptop") return;
+      const targetEl = e.target as HTMLElement | null;
+      if (
+        targetEl &&
+        (osMount.contains(targetEl) ||
+          laptopOsMount.contains(targetEl) ||
+          targetEl.closest?.("[data-workspace-hud='true']") ||
+          targetEl.closest?.("[data-dev-studio='true']"))
+      ) {
+        return;
+      }
+      lastHoverExitRef.current = Date.now();
+      hasEnteredMonitorRef.current = false;
+      returningToRoomRef.current = true;
+      setCameraMode("room");
+    };
     webglRenderer.domElement.addEventListener("pointerdown", onPointerDown);
     webglRenderer.domElement.addEventListener("pointerup", onPointerUp);
     webglRenderer.domElement.addEventListener("pointermove", onCanvasPointerMove);
-    window.addEventListener("pointermove", onWindowPointerMove);
+    webglRenderer.domElement.addEventListener("pointerleave", onCanvasPointerLeave);
+    cssRenderer.domElement.addEventListener("pointerup", onCssPointerUp);
     window.addEventListener("pointerup", onWindowPointerUp);
 
     // GAMING LAPTOP ON THE RIGHT (Real Acer Nitro V15 3D Model via GLTFLoader)
@@ -2542,7 +2596,7 @@ export function WorkspaceScene() {
           // Hide original Nitro display mesh so it never occludes the CSS3D IKKUN.OS screen
           disp.visible = false;
 
-          // Mount IKKUN.OS CSS3D screen + WebGL hole-punch flush onto Nitro V15 display
+          // Mount IKKUN.OS CSS3D screen + WebGL texture/hole-punch flush onto Nitro V15 display
           const laptopCssObject = new CSS3DObject(laptopOsMount);
           laptopCssObject.scale.set(
             (planeW * 0.96) / 1280,
@@ -2551,15 +2605,17 @@ export function WorkspaceScene() {
           );
           laptopCssObject.position.copy(screenPos);
           laptopCssObject.quaternion.copy(planeQuat);
+          laptopCssObject.visible = false;
           laptopTiltPivot.add(laptopCssObject);
+          laptopCssObj = laptopCssObject;
           markCssDirty();
 
           laptopScreenHole = new THREE.Mesh(
             new THREE.PlaneGeometry(planeW * 0.96, planeH * 0.95),
             new THREE.MeshBasicMaterial({
-              color: 0x000000,
-              opacity: 0,
-              blending: THREE.NoBlending,
+              color: 0x0b0e1d,
+              opacity: 1,
+              blending: THREE.NormalBlending,
               side: THREE.FrontSide,
               polygonOffset: true,
               polygonOffsetFactor: -4,
@@ -2952,11 +3008,14 @@ export function WorkspaceScene() {
         }
       });
 
-      // Toggleable Long Wall Light Bar (smooth transition)
+      // Toggleable Long Wall Light Bar + 3D Wall Switch (smooth transition)
       const lightActive = wallLightOnRef.current;
       wallWashLight.intensity +=
         ((lightActive ? 5.8 : 0) - wallWashLight.intensity) * 0.14;
       wallLightTubeMat.color.set(lightActive ? "#fffbeb" : "#334155");
+      switchPaddle.rotation.x +=
+        ((lightActive ? -0.22 : 0.22) - switchPaddle.rotation.x) * 0.25;
+      switchLedMat.color.set(lightActive ? "#fbbf24" : "#475569");
 
       // Time-of-Day atmosphere (UTC+7 Auto or Manual) with gradual color & intensity transitions
       const modeSel = timeModeRef.current;
@@ -3171,7 +3230,7 @@ export function WorkspaceScene() {
           const prevCamX = camera.position.x;
           const prevCamZ = camera.position.z;
           const nextCamX = THREE.MathUtils.clamp(prevCamX + wasdDelta.x, -2.15, 5.4);
-          const nextCamZ = THREE.MathUtils.clamp(prevCamZ + wasdDelta.z, 0.35, 7.2);
+          const nextCamZ = THREE.MathUtils.clamp(prevCamZ + wasdDelta.z, 1.1, 7.2);
           const appliedDx = nextCamX - prevCamX;
           const appliedDz = nextCamZ - prevCamZ;
           camera.position.x = nextCamX;
@@ -3187,14 +3246,68 @@ export function WorkspaceScene() {
 
         controls.update();
 
-        // Keep camera inside safe room/diorama bounds (never behind monitor or clipping into blue walls)
+        // Keep camera inside safe room/diorama bounds (never behind monitor/laptop or clipping CSS3D screens)
         camera.position.x = THREE.MathUtils.clamp(camera.position.x, -2.15, 5.4);
         camera.position.y = THREE.MathUtils.clamp(camera.position.y, 0.9, 6.0);
-        camera.position.z = THREE.MathUtils.clamp(camera.position.z, 0.35, 7.2);
+        camera.position.z = THREE.MathUtils.clamp(camera.position.z, 1.1, 7.2);
+
+        // Prevent getting too close to the laptop/monitor CSS3D planes (avoids CSS3DRenderer matrix3d clipping)
+        if (laptopScreenHole) {
+          const distToLaptop = camera.position.distanceTo(laptopTarget);
+          if (distToLaptop < 1.25 && distToLaptop > 0.001) {
+            camera.position
+              .sub(laptopTarget)
+              .normalize()
+              .multiplyScalar(1.25)
+              .add(laptopTarget);
+          }
+        }
+        const distToMonitor = camera.position.distanceTo(monitorTarget);
+        if (distToMonitor < 1.35 && distToMonitor > 0.001) {
+          camera.position
+            .sub(monitorTarget)
+            .normalize()
+            .multiplyScalar(1.35)
+            .add(monitorTarget);
+        }
       }
 
       if (cameraModeRef.current === "room") {
         points.rotation.y = elapsed * 0.025;
+      }
+
+      // Keep laptop display rendered in crisp WebGL when in room mode (eliminates CSS3D near/oblique clipping)
+      const nextLaptopWpUrl = cfg.laptopWallpaper || "/images/screen/laptop_screen.jpg";
+      if (nextLaptopWpUrl !== activeLaptopWallpaperUrl) {
+        activeLaptopWallpaperUrl = nextLaptopWpUrl;
+        textureLoader.load(nextLaptopWpUrl, (tex) => {
+          tex.colorSpace = THREE.SRGBColorSpace;
+          tex.anisotropy = maxAniso;
+          laptopWallpaperTex?.dispose();
+          laptopWallpaperTex = tex;
+          lastLaptopCssMode = null;
+        });
+      }
+      const showLaptopCss = mode === "laptop" && window.innerWidth >= 768;
+      if (laptopCssObj && laptopCssObj.visible !== showLaptopCss) {
+        laptopCssObj.visible = showLaptopCss;
+        markCssDirty();
+      }
+      if (laptopScreenHole && lastLaptopCssMode !== showLaptopCss) {
+        lastLaptopCssMode = showLaptopCss;
+        const mat = laptopScreenHole.material as THREE.MeshBasicMaterial;
+        if (showLaptopCss) {
+          mat.blending = THREE.NoBlending;
+          mat.opacity = 0;
+          mat.map = null;
+          mat.color.setHex(0x000000);
+        } else {
+          mat.blending = THREE.NormalBlending;
+          mat.opacity = 1;
+          mat.map = laptopWallpaperTex;
+          mat.color.setHex(laptopWallpaperTex ? 0xffffff : 0x0b0e1d);
+        }
+        mat.needsUpdate = true;
       }
 
       frameTick++;
@@ -3236,10 +3349,13 @@ export function WorkspaceScene() {
         "pointermove",
         onCanvasPointerMove
       );
-      window.removeEventListener("pointermove", onWindowPointerMove);
+      webglRenderer.domElement.removeEventListener(
+        "pointerleave",
+        onCanvasPointerLeave
+      );
+      cssRenderer.domElement.removeEventListener("pointerup", onCssPointerUp);
       window.removeEventListener("pointerup", onWindowPointerUp);
       cssRenderer.domElement.removeEventListener("scroll", resetCssScroll);
-      cancelHoverExit();
       cancelAnimationFrame(rafId);
       dracoLoader.dispose();
       controls.dispose();
@@ -3482,32 +3598,6 @@ export function WorkspaceScene() {
             )}
             <button
               type="button"
-              onClick={() => setWallLightOn((p) => !p)}
-              title={
-                locale === "vi"
-                  ? wallLightOn
-                    ? "Tắt đèn tường"
-                    : "Bật đèn tường"
-                  : wallLightOn
-                    ? "Wall Light: ON"
-                    : "Wall Light: OFF"
-              }
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-2 font-mono text-xs transition-all cursor-pointer ${wallLightOn
-                  ? "glass-panel border-amber-300/45 text-amber-200"
-                  : "glass-panel text-muted hover:border-lavender/45"
-                }`}
-            >
-              <Lightbulb
-                className={`h-3.5 w-3.5 ${wallLightOn ? "text-amber-300" : "text-muted"
-                  }`}
-              />
-              <span className="hidden sm:inline">
-                {locale === "vi" ? "Đèn" : "Light"}
-              </span>
-            </button>
-
-            <button
-              type="button"
               onClick={nextTimeMode}
               title={
                 locale === "vi"
@@ -3599,6 +3689,13 @@ export function WorkspaceScene() {
           onClose={() => setDevOpen(false)}
         />
       )}
+
+      {/* Desktop-only translucent hover tooltip for interactive 3D objects */}
+      <div
+        ref={hoverPillRef}
+        style={{ display: "none" }}
+        className="pointer-events-none fixed z-40 hidden md:inline-flex items-center gap-1.5 rounded-full bg-white/15 backdrop-blur-md border border-white/25 px-3 py-1 font-mono text-[11px] font-medium text-white shadow-[0_8px_24px_rgba(0,0,0,0.35)]"
+      />
 
       {cameraMode === "room" && !isLoading && (
         <div className="pointer-events-none fixed bottom-5 inset-x-0 z-30 flex justify-center px-4">

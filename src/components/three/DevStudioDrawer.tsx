@@ -239,7 +239,10 @@ export function DevStudioDrawer({
   };
 
   return (
-    <div className="fixed top-20 right-4 sm:right-6 z-40 w-[calc(100vw-2rem)] sm:w-96 max-h-[78vh] overflow-y-auto rounded-2xl glass-panel-elevated p-5 space-y-4 shadow-2xl border border-lavender/35">
+    <div
+      data-dev-studio="true"
+      className="fixed top-20 right-4 sm:right-6 z-40 w-[calc(100vw-2rem)] sm:w-96 max-h-[78vh] overflow-y-auto rounded-2xl glass-panel-elevated p-5 space-y-4 shadow-2xl border border-lavender/35"
+    >
       <div className="flex items-center justify-between">
         <div>
           <div className="font-mono text-xs uppercase tracking-widest text-spectral">
