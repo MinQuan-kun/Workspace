@@ -2122,7 +2122,7 @@ export function WorkspaceScene() {
 
     // Load Real MiSide Potted Plant (Plant 1_249) in the left corner
     gltfLoader.load(
-      "/models/miside-plant.glb?v=2",
+      "/models/miside-plant-v2.glb",
       (gltf) => {
         const plant = gltf.scene;
         const box = new THREE.Box3().setFromObject(plant);
