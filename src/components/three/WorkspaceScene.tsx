@@ -34,7 +34,7 @@ import {
 } from "@/components/three/rigConfig";
 import { soundEngine } from "@/components/three/soundEngine";
 
-type CameraMode = "room" | "monitor" | "laptop";
+type CameraMode = "room" | "monitor" | "laptop" | "posterLeft" | "posterRight";
 type TimeOfDay = "day" | "afternoon" | "night";
 type TimeMode = "auto" | TimeOfDay;
 
@@ -641,6 +641,18 @@ export function WorkspaceScene() {
       ? new THREE.Vector3(0, 1.52 + DESK_Y_OFFSET, mobileMonitorZ)
       : new THREE.Vector3(0, 1.52 + DESK_Y_OFFSET, 0.85);
     const monitorTarget = new THREE.Vector3(0, 1.52 + DESK_Y_OFFSET, -0.78);
+    const posterLeftTarget = new THREE.Vector3(-1.18, 2.38, -1.382);
+    const posterLeftCamPos = new THREE.Vector3(
+      -1.18,
+      2.38,
+      isMobile ? 0.35 : -0.10
+    );
+    const posterRightTarget = new THREE.Vector3(1.18, 2.38, -1.382);
+    const posterRightCamPos = new THREE.Vector3(
+      1.18,
+      2.38,
+      isMobile ? 0.42 : -0.06
+    );
 
     camera.position.copy(roomCamPos);
 
@@ -1357,6 +1369,11 @@ export function WorkspaceScene() {
     let dragStartCurtain = curtainOpenTarget;
     let curtainDidDrag = false;
 
+    let wallArtLeftMesh: THREE.Mesh | null = null;
+    let wallArtRightMesh: THREE.Mesh | null = null;
+    let activeWallLeftUrl = rigConfigRef.current.wallPosterLeft || "/images/hero/pic2.jpg";
+    let activeWallRightUrl = rigConfigRef.current.wallPosterRight || "/images/hero/pic1.jpg";
+
     const onPointerDown = (e: PointerEvent) => {
       pointerDownPos.set(e.clientX, e.clientY);
       if (cameraModeRef.current !== "room" || isLoadingRef.current) return;
@@ -1406,6 +1423,26 @@ export function WorkspaceScene() {
         -((e.clientY - rect.top) / rect.height) * 2 + 1
       );
       raycaster.setFromCamera(ndc, camera);
+
+      if (
+        cameraModeRef.current === "posterLeft" ||
+        cameraModeRef.current === "posterRight"
+      ) {
+        const activePoster =
+          cameraModeRef.current === "posterLeft"
+            ? wallArtLeftMesh
+            : wallArtRightMesh;
+        const hitActive =
+          activePoster &&
+          raycaster.intersectObject(activePoster, false).length > 0;
+        if (!hitActive) {
+          lastHoverExitRef.current = Date.now();
+          returningToRoomRef.current = true;
+          setCameraMode("room");
+        }
+        return;
+      }
+
       if (raycaster.intersectObject(screenHole, false).length > 0) {
         lastHoverEnterRef.current = Date.now();
         hasEnteredMonitorRef.current = true;
@@ -1419,6 +1456,14 @@ export function WorkspaceScene() {
         lastHoverEnterRef.current = Date.now();
         hasEnteredMonitorRef.current = true;
         setCameraMode("laptop");
+        return;
+      }
+      if (wallArtLeftMesh && raycaster.intersectObject(wallArtLeftMesh, false).length > 0) {
+        setCameraMode("posterLeft");
+        return;
+      }
+      if (wallArtRightMesh && raycaster.intersectObject(wallArtRightMesh, false).length > 0) {
+        setCameraMode("posterRight");
       }
     };
     let lastPointerRayTs = 0;
@@ -1459,7 +1504,14 @@ export function WorkspaceScene() {
         document.body.style.cursor = "grab";
         return;
       }
-      if (document.body.style.cursor === "grab") {
+      if (
+        (wallArtLeftMesh && raycaster.intersectObject(wallArtLeftMesh, false).length > 0) ||
+        (wallArtRightMesh && raycaster.intersectObject(wallArtRightMesh, false).length > 0)
+      ) {
+        document.body.style.cursor = "pointer";
+        return;
+      }
+      if (document.body.style.cursor === "grab" || document.body.style.cursor === "pointer") {
         document.body.style.cursor = "";
       }
       if (raycaster.intersectObject(screenHole, false).length > 0) {
@@ -1602,6 +1654,55 @@ export function WorkspaceScene() {
     laptopGroup.add(laptopTiltPivot);
 
     const maxAniso = Math.min(8, webglRenderer.capabilities.getMaxAnisotropy() || 4);
+    const isGifUrl = (url: string) =>
+      url.toLowerCase().split("?")[0].endsWith(".gif") ||
+      url.startsWith("data:image/gif");
+
+    const decodeGifToDataTextures = async (url: string): Promise<THREE.DataTexture[]> => {
+      const resp = await fetch(url);
+      const buf = await resp.arrayBuffer();
+      const gif = parseGIF(buf);
+      const frames = decompressFrames(gif, true);
+      if (!frames || frames.length === 0) return [];
+      const gw = gif.lsd.width || 512;
+      const gh = gif.lsd.height || 512;
+      const compBuf = new Uint8ClampedArray(gw * gh * 4);
+      const out: THREE.DataTexture[] = [];
+
+      for (let i = 0; i < frames.length; i++) {
+        const f = frames[i];
+        if (i > 0 && frames[i - 1].disposalType === 2) {
+          const prev = frames[i - 1].dims;
+          for (let py = 0; py < prev.height; py++) {
+            const rowStart = ((prev.top + py) * gw + prev.left) * 4;
+            compBuf.fill(0, rowStart, rowStart + prev.width * 4);
+          }
+        }
+        const { left, top, width: fw, height: fh } = f.dims;
+        for (let py = 0; py < fh; py++) {
+          for (let px = 0; px < fw; px++) {
+            const srcIdx = (py * fw + px) * 4;
+            const a = f.patch[srcIdx + 3];
+            if (a === 0) continue;
+            const dstIdx = ((top + py) * gw + (left + px)) * 4;
+            compBuf[dstIdx] = f.patch[srcIdx];
+            compBuf[dstIdx + 1] = f.patch[srcIdx + 1];
+            compBuf[dstIdx + 2] = f.patch[srcIdx + 2];
+            compBuf[dstIdx + 3] = a;
+          }
+        }
+        const tex = new THREE.DataTexture(new Uint8Array(compBuf), gw, gh, THREE.RGBAFormat);
+        tex.flipY = true;
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.magFilter = THREE.LinearFilter;
+        tex.minFilter = THREE.LinearFilter;
+        tex.anisotropy = maxAniso;
+        tex.needsUpdate = true;
+        out.push(tex);
+      }
+      return out;
+    };
+
     const loadWallPosterTex = (url: string) => {
       const tex = textureLoader.load(url);
       tex.colorSpace = THREE.SRGBColorSpace;
@@ -1610,19 +1711,17 @@ export function WorkspaceScene() {
       tex.magFilter = THREE.LinearFilter;
       return tex;
     };
-    let activeWallLeftUrl = rigConfigRef.current.wallPosterLeft || "/images/hero/pic2.jpg";
-    let activeWallRightUrl = rigConfigRef.current.wallPosterRight || "/images/hero/pic1.jpg";
-    let wallPosterCharTex = loadWallPosterTex(activeWallLeftUrl);
-    let wallPosterBgTex = loadWallPosterTex(activeWallRightUrl);
 
-    // BACK WALL POSTERS (Framed anime & portfolio art)
-    const createWallPoster = (
-      tex: THREE.Texture,
-      w: number,
-      h: number,
-      x: number,
-      y: number
-    ) => {
+    let wallPosterCharTex: THREE.Texture | null = null;
+    let wallPosterBgTex: THREE.Texture | null = null;
+    const wallGifFrames: { left: THREE.DataTexture[]; right: THREE.DataTexture[] } = {
+      left: [],
+      right: [],
+    };
+    const wallGifIdx = { left: -1, right: -1 };
+
+    // BACK WALL POSTERS (Framed anime & portfolio art, supports static images + animated GIFs)
+    const createWallPoster = (w: number, h: number, x: number, y: number) => {
       const frame = new THREE.Mesh(
         new THREE.BoxGeometry(w + 0.06, h + 0.06, 0.03),
         darkMetalMat
@@ -1631,18 +1730,58 @@ export function WorkspaceScene() {
       frame.castShadow = true;
       scene.add(frame);
 
-      const artMat = new THREE.MeshBasicMaterial({ map: tex });
-      const art = new THREE.Mesh(
-        new THREE.PlaneGeometry(w, h),
-        artMat
-      );
+      const artMat = new THREE.MeshBasicMaterial();
+      const art = new THREE.Mesh(new THREE.PlaneGeometry(w, h), artMat);
       art.position.set(x, y, -1.382);
       scene.add(art);
-      return artMat;
+      return { art, artMat };
     };
 
-    const wallArtLeftMat = createWallPoster(wallPosterCharTex, 0.68, 0.9, -1.18, 2.38);
-    const wallArtRightMat = createWallPoster(wallPosterBgTex, 1.04, 0.78, 1.18, 2.38);
+    const leftPoster = createWallPoster(0.68, 0.9, -1.18, 2.38);
+    const rightPoster = createWallPoster(1.04, 0.78, 1.18, 2.38);
+    wallArtLeftMesh = leftPoster.art;
+    wallArtRightMesh = rightPoster.art;
+    const wallArtLeftMat = leftPoster.artMat;
+    const wallArtRightMat = rightPoster.artMat;
+
+    const applyWallPosterAsset = (url: string, slot: "left" | "right") => {
+      const mat = slot === "left" ? wallArtLeftMat : wallArtRightMat;
+      wallGifFrames[slot].forEach((t) => t.dispose());
+      wallGifFrames[slot] = [];
+      wallGifIdx[slot] = -1;
+      if (slot === "left") {
+        wallPosterCharTex?.dispose();
+        wallPosterCharTex = null;
+      } else {
+        wallPosterBgTex?.dispose();
+        wallPosterBgTex = null;
+      }
+
+      if (isGifUrl(url)) {
+        void decodeGifToDataTextures(url)
+          .then((frames) => {
+            const currentUrl = slot === "left" ? activeWallLeftUrl : activeWallRightUrl;
+            if (currentUrl !== url || frames.length === 0) {
+              frames.forEach((t) => t.dispose());
+              return;
+            }
+            wallGifFrames[slot] = frames;
+            wallGifIdx[slot] = 0;
+            mat.map = frames[0];
+            mat.needsUpdate = true;
+          })
+          .catch((err) => console.error("Failed to load wall poster GIF:", err));
+      } else {
+        const tex = loadWallPosterTex(url);
+        if (slot === "left") wallPosterCharTex = tex;
+        else wallPosterBgTex = tex;
+        mat.map = tex;
+        mat.needsUpdate = true;
+      }
+    };
+
+    applyWallPosterAsset(activeWallLeftUrl, "left");
+    applyWallPosterAsset(activeWallRightUrl, "right");
 
     const dracoLoader = new DRACOLoader();
     dracoLoader.setDecoderPath("/draco/");
@@ -2687,6 +2826,7 @@ export function WorkspaceScene() {
 
       if (e.key === "Escape") {
         if (cameraModeRef.current !== "room") {
+          returningToRoomRef.current = true;
           setCameraMode("room");
         }
         return;
@@ -2775,25 +2915,31 @@ export function WorkspaceScene() {
       const elapsed = clock.getElapsedTime();
       const cfg = rigConfigRef.current;
 
-      // Live-update wall posters when edited in Dev Studio
+      // Live-update wall posters when edited in Dev Studio (supports static images + animated GIFs)
       const nextLeftUrl = cfg.wallPosterLeft || "/images/hero/pic2.jpg";
       if (nextLeftUrl !== activeWallLeftUrl) {
         activeWallLeftUrl = nextLeftUrl;
-        const oldTex = wallPosterCharTex;
-        wallPosterCharTex = loadWallPosterTex(nextLeftUrl);
-        wallArtLeftMat.map = wallPosterCharTex;
-        wallArtLeftMat.needsUpdate = true;
-        oldTex.dispose();
+        applyWallPosterAsset(nextLeftUrl, "left");
       }
       const nextRightUrl = cfg.wallPosterRight || "/images/hero/pic1.jpg";
       if (nextRightUrl !== activeWallRightUrl) {
         activeWallRightUrl = nextRightUrl;
-        const oldTex = wallPosterBgTex;
-        wallPosterBgTex = loadWallPosterTex(nextRightUrl);
-        wallArtRightMat.map = wallPosterBgTex;
-        wallArtRightMat.needsUpdate = true;
-        oldTex.dispose();
+        applyWallPosterAsset(nextRightUrl, "right");
       }
+
+      // Animate GIF wall posters when applicable
+      (["left", "right"] as const).forEach((slot) => {
+        const frames = wallGifFrames[slot];
+        if (frames.length > 1) {
+          const nextIdx = Math.floor((elapsed * 1000) / 150) % frames.length;
+          if (nextIdx !== wallGifIdx[slot]) {
+            wallGifIdx[slot] = nextIdx;
+            const mat = slot === "left" ? wallArtLeftMat : wallArtRightMat;
+            mat.map = frames[nextIdx];
+            mat.needsUpdate = true;
+          }
+        }
+      });
 
       // Toggleable Long Wall Light Bar (smooth transition)
       const lightActive = wallLightOnRef.current;
@@ -2965,6 +3111,16 @@ export function WorkspaceScene() {
         camera.position.lerp(laptopCamPos, 0.09);
         controls.target.lerp(laptopTarget, 0.09);
         camera.lookAt(controls.target);
+      } else if (mode === "posterLeft") {
+        controls.enabled = false;
+        camera.position.lerp(posterLeftCamPos, 0.09);
+        controls.target.lerp(posterLeftTarget, 0.09);
+        camera.lookAt(controls.target);
+      } else if (mode === "posterRight") {
+        controls.enabled = false;
+        camera.position.lerp(posterRightCamPos, 0.09);
+        controls.target.lerp(posterRightTarget, 0.09);
+        camera.lookAt(controls.target);
       } else if (returningToRoomRef.current) {
         controls.enabled = false;
         camera.position.lerp(roomCamPos, 0.09);
@@ -3085,8 +3241,10 @@ export function WorkspaceScene() {
       wallPlasterTex.dispose();
       vspBadgeTex.dispose();
       alarmClockTex.dispose();
-      wallPosterBgTex.dispose();
-      wallPosterCharTex.dispose();
+      wallPosterBgTex?.dispose();
+      wallPosterCharTex?.dispose();
+      wallGifFrames.left.forEach((t) => t.dispose());
+      wallGifFrames.right.forEach((t) => t.dispose());
       standeeTex?.dispose();
       standeeTextures.forEach((t) => t.dispose());
       standeeFrameMeshes.forEach((m) =>
@@ -3204,7 +3362,7 @@ export function WorkspaceScene() {
         )}
 
       {/* Mobile Fullscreen Touch OS Overlay (bypasses CSS3D matrix3d touch bugs on phones) */}
-      {isMobileView && cameraMode !== "room" && (
+      {isMobileView && (cameraMode === "monitor" || cameraMode === "laptop") && (
         <div
           data-workspace-hud="true"
           className="fixed inset-0 z-40 flex flex-col bg-[#080910]"
