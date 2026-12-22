@@ -127,13 +127,11 @@ export async function generateMetadata({
       icon: "/images/character/avatar.jpg",
       apple: "/images/character/avatar.jpg",
     },
-    ...(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
-      ? {
-          verification: {
-            google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION,
-          },
-        }
-      : {}),
+    verification: {
+      google:
+        process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION ||
+        "lWuKQDsAEsPxuPpzaY6yP19KdHrIIHNLmHZF4gwuESc",
+    },
   };
 }
 
