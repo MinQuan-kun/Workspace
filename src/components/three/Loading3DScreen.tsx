@@ -98,6 +98,32 @@ export function Loading3DScreen({
               </div>
             </div>
 
+            <div className="rounded border border-white/10 bg-[#0c0e18] p-3 text-[11px] space-y-1.5 text-left">
+              <div className="text-[#a78bfa] font-semibold uppercase tracking-wider text-[10px]">
+                {locale === "vi" ? "Cấu hình khuyến nghị" : "Recommended Specs"}
+              </div>
+              <div className="grid grid-cols-1 gap-1 text-[#cbd5e1]">
+                <div>
+                  <span className="text-[#7dd3fc]">GPU / WebGL:</span>{" "}
+                  {locale === "vi"
+                    ? "Chrome / Edge (WebGL2 + Tăng tốc phần cứng)"
+                    : "Chrome / Edge (WebGL2 + Hardware Acceleration)"}
+                </div>
+                <div>
+                  <span className="text-[#7dd3fc]">CPU / RAM:</span>{" "}
+                  Intel Core i5 / Ryzen 5+ · 8 GB RAM+
+                </div>
+                <div>
+                  <span className="text-[#7dd3fc]">
+                    {locale === "vi" ? "Màn hình:" : "Display:"}
+                  </span>{" "}
+                  {locale === "vi"
+                    ? "1280×720+ (Khuyên dùng PC/Laptop để trải nghiệm 3D)"
+                    : "1280×720+ (Desktop recommended for full 3D)"}
+                </div>
+              </div>
+            </div>
+
             <div className="flex justify-center">
               <button
                 type="button"

@@ -5,6 +5,44 @@
   "laptopWallpaper": "/images/screen/laptop_screen.jpg",
   "wallPosterLeft": "/images/hero/pic2.jpg",
   "wallPosterRight": "/images/hero/pic1.jpg",
+  "musicPlaylist": [
+    {
+      "id": "track-1797929824630",
+      "title": "MiSide OST: MainMenu",
+      "cover": "/images/music/miside-1728937879442.jpg",
+      "src": "/audio/YTSave.to_YouTube_Media_MphqBbeYatk_MiSide-OST-MainMenu_007_vbr.mp3"
+    },
+    {
+      "id": "track-1797934210720",
+      "title": "MiSide OST: MainMenu UPD",
+      "cover": "/images/music/miside-1728937879442.jpg",
+      "src": "/audio/YTSave.to_YouTube_Media_24B2N9bh4UQ_Music-Menu-Update-MiSide_010_vbr.mp3"
+    },
+    {
+      "id": "track-1797929859946",
+      "title": "MiSide OST: Ambient Mila",
+      "cover": "/images/music/miside-1728937879442.jpg",
+      "src": "/audio/YTSave.to_YouTube_Media_EddCzDMcEf8_MiSide-OST-Ambient-Mila_008_vbr.mp3"
+    },
+    {
+      "id": "track-1797930119332",
+      "title": "MiSide OST: Plane Picture",
+      "cover": "/images/music/miside-1728937879442.jpg",
+      "src": "/audio/YTSave.to_YouTube_Media_-OxnlTjSeeI_MiSide-OST-Plane-Picture_007_vbr.mp3"
+    },
+    {
+      "id": "track-1797934287263",
+      "title": "MiSide OST: Character's Menu",
+      "cover": "/images/music/miside-1728937879442.jpg",
+      "src": "/audio/YTSave.to_YouTube_Media_Eyzzl9WGDQU_Characters-Menu-MiSide_010_vbr.mp3"
+    },
+    {
+      "id": "track-1797934326971",
+      "title": "MiSide OST: Pause Menu",
+      "cover": "/images/music/miside-1728937879442.jpg",
+      "src": "/audio/YTSave.to_YouTube_Media_QUii9etGo7s_Pause-Menu-MiSide_010_vbr.mp3"
+    }
+  ],
   "hiddenApps": [
     "game-usagimon",
     "game-mikupix",
@@ -12,14 +50,15 @@
   ],
   "appIcons": {
     "about": "/images/icons/about.jpg",
-    "game-platformer": "/images/icons/platformer.png"
+    "game-platformer": "/images/icons/platformer.png",
+    "music": "/images/icons/Gemini_Generated_Image_d74a156f15319f92.png"
   },
   "customApps": [
     {
       "id": "app-1797782997894",
-      "label": "Goblin-revenge",
-      "windowTitle": "Goblin-revenge — Unity",
-      "engine": "Unity",
+      "label": "Goblin revenge",
+      "windowTitle": "Goblin revenge — Unity webGL",
+      "engine": "Unity webGL",
       "icon": "/images/icons/goblins_revenge_icon_1797774393242.jpg",
       "playUrl": "https://peaceful-taiyaki-02b168.netlify.app/",
       "repoUrl": "https://github.com/omokiet/Goblin-revenge.git",

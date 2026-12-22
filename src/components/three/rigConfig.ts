@@ -11,6 +11,13 @@ export interface CustomAppConfig {
   gradient?: string;
 }
 
+export interface MusicTrackConfig {
+  id: string;
+  title: string;
+  cover: string;
+  src: string;
+}
+
 export interface WorkspaceConfig {
   accentColor: string;
   christmasEvent: boolean;
@@ -18,6 +25,7 @@ export interface WorkspaceConfig {
   laptopWallpaper: string;
   wallPosterLeft: string;
   wallPosterRight: string;
+  musicPlaylist: MusicTrackConfig[];
   hiddenApps: string[];
   appIcons: Record<string, string>;
   customApps: CustomAppConfig[];
@@ -25,6 +33,7 @@ export interface WorkspaceConfig {
 
 export interface RigConfig extends WorkspaceConfig {
   soundEnabled: boolean;
+  soundVolume: number;
 }
 
 export const INITIAL_WORKSPACE_CONFIG: WorkspaceConfig =
@@ -32,7 +41,8 @@ export const INITIAL_WORKSPACE_CONFIG: WorkspaceConfig =
 
 export const DEFAULT_RIG_CONFIG: RigConfig = {
   ...INITIAL_WORKSPACE_CONFIG,
-  soundEnabled: false,
+  soundEnabled: true,
+  soundVolume: 60,
 };
 
 export const ACCENT_PRESETS = [

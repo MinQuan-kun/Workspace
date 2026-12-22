@@ -3,6 +3,7 @@
 class SoundEngine {
   private ctx: AudioContext | null = null;
   private _enabled = false;
+  private _volume = 0.75;
 
   get enabled() {
     return this._enabled;
@@ -17,6 +18,14 @@ class SoundEngine {
         this.ctx.resume().catch(() => {});
       }
     }
+  }
+
+  get volume() {
+    return this._volume;
+  }
+
+  set volume(val: number) {
+    this._volume = Math.max(0, Math.min(1, val));
   }
 
   private getContext(): AudioContext | null {
@@ -45,7 +54,7 @@ class SoundEngine {
     osc.type = type;
     osc.frequency.setValueAtTime(freq, ctx.currentTime);
 
-    gain.gain.setValueAtTime(gainVal, ctx.currentTime);
+    gain.gain.setValueAtTime(gainVal * this._volume, ctx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + duration);
 
     osc.connect(gain);

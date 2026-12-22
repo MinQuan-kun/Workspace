@@ -4,20 +4,29 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ExternalLink,
   Gamepad2,
+  Link2,
+  ListMusic,
   Minus,
   Music,
   Palette,
+  Pause,
   Play,
   Plus,
   Power,
+  Repeat,
+  Repeat1,
   Rocket,
   RotateCcw,
   RotateCw,
+  SkipBack,
+  SkipForward,
   Sparkles,
   Square,
   Swords,
   Trash2,
   User,
+  Volume2,
+  VolumeX,
   X,
 } from "lucide-react";
 import { GAME_PROTOTYPES } from "@/data/portfolio";
@@ -44,6 +53,7 @@ interface IkkunOSProps {
   deviceLabel?: string;
   isFocused: boolean;
   mobileMode?: boolean;
+  autoStartMusic?: boolean;
   rigConfig: RigConfig;
   onFocusMonitor: () => void;
   onToggleLocale: () => void;
@@ -52,9 +62,13 @@ interface IkkunOSProps {
 const CUSTOM_GAMES_KEY = "ikkun-custom-repo-games-v1";
 const LAPTOP_MUSIC_KEY = "ikkun-laptop-music-v1";
 
-function resolveMusicSource(raw: string): {
+function resolveMusicSource(
+  raw: string,
+  loopOne = false
+): {
   kind: "audio" | "iframe";
   src: string;
+  ytId?: string;
 } | null {
   const url = raw.trim();
   if (!url) return null;
@@ -65,9 +79,11 @@ function resolveMusicSource(raw: string): {
     /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/
   );
   if (ytMatch?.[1]) {
+    const loopParams = loopOne ? `&loop=1&playlist=${ytMatch[1]}` : "";
     return {
       kind: "iframe",
-      src: `https://www.youtube.com/embed/${ytMatch[1]}?autoplay=1&enablejsapi=1`,
+      src: `https://www.youtube.com/embed/${ytMatch[1]}?autoplay=1&enablejsapi=1${loopParams}`,
+      ytId: ytMatch[1],
     };
   }
   if (url.includes("open.spotify.com/") && !url.includes("/embed/")) {
@@ -85,6 +101,7 @@ export function IkkunOS({
   deviceLabel = "IKKUN.OS",
   isFocused,
   mobileMode = false,
+  autoStartMusic = false,
   rigConfig,
   onFocusMonitor,
   onToggleLocale,
@@ -109,7 +126,16 @@ export function IkkunOS({
   const [newPlayUrl, setNewPlayUrl] = useState("");
   const [newRepoUrl, setNewRepoUrl] = useState("");
 
-  // Laptop Music Player state
+  // Laptop Music Player state (Playlist MP3 loop + YouTube Link option + Replay 1 track)
+  const [musicMode, setMusicMode] = useState<"playlist" | "youtube">("playlist");
+  const [currentTrackIdx, setCurrentTrackIdx] = useState(0);
+  const [isAudioPlaying, setIsAudioPlaying] = useState(false);
+  const [isYtPlaying, setIsYtPlaying] = useState(false);
+  const [ytStreamActive, setYtStreamActive] = useState(false);
+  const [trackVolume, setTrackVolume] = useState(100);
+  const [trackVolOpen, setTrackVolOpen] = useState(false);
+  const [repeatOne, setRepeatOne] = useState(false);
+  const [audioProgress, setAudioProgress] = useState({ current: 0, duration: 0 });
   const [musicInput, setMusicInput] = useState(
     "https://www.youtube.com/watch?v=jfKfPfyJRdk"
   );
@@ -118,11 +144,105 @@ export function IkkunOS({
   );
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const musicIframeRef = useRef<HTMLIFrameElement | null>(null);
+  const shouldAutoPlayNextRef = useRef(false);
+  const hasAutoStartedRef = useRef(false);
+
+  const playlistTracks = rigConfig.musicPlaylist ?? [];
+
+  useEffect(() => {
+    if (
+      variant !== "laptop" ||
+      !autoStartMusic ||
+      hasAutoStartedRef.current ||
+      playlistTracks.length === 0
+    ) {
+      return;
+    }
+    hasAutoStartedRef.current = true;
+    shouldAutoPlayNextRef.current = true;
+    const id = setTimeout(() => {
+      setOpenTabs((prev) => (prev.includes("music") ? prev : [...prev, "music"]));
+      setTimeout(() => {
+        if (audioRef.current && audioRef.current.paused) {
+          shouldAutoPlayNextRef.current = false;
+          void audioRef.current.play().catch(() => { });
+        }
+      }, 120);
+    }, 0);
+    return () => clearTimeout(id);
+  }, [variant, autoStartMusic, playlistTracks.length]);
+  const safeTrackIdx =
+    playlistTracks.length > 0 ? currentTrackIdx % playlistTracks.length : 0;
+  const activeTrack = playlistTracks[safeTrackIdx] ?? null;
+
+  const formatAudioTime = (sec: number) => {
+    if (!Number.isFinite(sec) || sec < 0) return "0:00";
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    return `${m}:${String(s).padStart(2, "0")}`;
+  };
+
+  const pauseYtIfActive = () => {
+    if (!ytStreamActive) return;
+    setIsYtPlaying(false);
+    const win = musicIframeRef.current?.contentWindow;
+    if (win) {
+      win.postMessage(
+        JSON.stringify({ event: "command", func: "pauseVideo", args: [] }),
+        "*"
+      );
+    }
+  };
+
+  const togglePlaylistPlay = () => {
+    const el = audioRef.current;
+    if (!el) return;
+    if (el.paused) {
+      pauseYtIfActive();
+      void el.play().catch(() => { });
+    } else {
+      el.pause();
+    }
+  };
+
+  const toggleYtPlay = () => {
+    const win = musicIframeRef.current?.contentWindow;
+    const next = !isYtPlaying;
+    setIsYtPlaying(next);
+    if (next && audioRef.current && !audioRef.current.paused) {
+      audioRef.current.pause();
+    }
+    if (win) {
+      win.postMessage(
+        JSON.stringify({
+          event: "command",
+          func: next ? "playVideo" : "pauseVideo",
+          args: [],
+        }),
+        "*"
+      );
+    }
+  };
+
+  const handleTrackEnded = () => {
+    if (repeatOne && audioRef.current) {
+      audioRef.current.currentTime = 0;
+      void audioRef.current.play().catch(() => { });
+      return;
+    }
+    if (playlistTracks.length > 0) {
+      shouldAutoPlayNextRef.current = true;
+      setCurrentTrackIdx((prev) => (prev + 1) % playlistTracks.length);
+    }
+  };
 
   const syncMusicMute = () => {
-    const muted = !rigConfig.soundEnabled;
+    const masterVol = Math.max(0, Math.min(100, rigConfig.soundVolume ?? 75));
+    const effectiveVol = Math.round((masterVol * trackVolume) / 100);
+    const muted = !rigConfig.soundEnabled || effectiveVol <= 0;
     if (audioRef.current) {
       audioRef.current.muted = muted;
+      audioRef.current.volume = effectiveVol / 100;
     }
     const win = musicIframeRef.current?.contentWindow;
     if (win) {
@@ -134,13 +254,21 @@ export function IkkunOS({
         }),
         "*"
       );
+      win.postMessage(
+        JSON.stringify({
+          event: "command",
+          func: "setVolume",
+          args: [effectiveVol],
+        }),
+        "*"
+      );
     }
   };
 
   useEffect(() => {
     syncMusicMute();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rigConfig.soundEnabled, activeMusicUrl]);
+  }, [rigConfig.soundEnabled, rigConfig.soundVolume, trackVolume, activeMusicUrl]);
 
   useEffect(() => {
     const id = setTimeout(() => {
@@ -243,6 +371,11 @@ export function IkkunOS({
 
   const closeApp = (app: AppId) => {
     soundEngine.playClick();
+    if (app === "music") {
+      setIsAudioPlaying(false);
+      setIsYtPlaying(false);
+      setYtStreamActive(false);
+    }
     setOpenTabs((prev) => prev.filter((id) => id !== app));
     setActiveApp(null);
     setIsMaximized(false);
@@ -392,9 +525,8 @@ export function IkkunOS({
             : rigConfig.mainWallpaper
         }
         alt=""
-        className={`absolute inset-0 w-full h-full pointer-events-none ${
-          mobileMode ? "object-cover" : "object-fill"
-        }`}
+        className={`absolute inset-0 w-full h-full pointer-events-none ${mobileMode ? "object-cover" : "object-fill"
+          }`}
       />
 
       {/* Shutdown Overlay */}
@@ -462,11 +594,10 @@ export function IkkunOS({
       {/* Desktop Workspace */}
       <div
         onClick={() => setStartMenuOpen(false)}
-        className={`relative z-10 flex-1 overflow-hidden ${
-          activeApp && (isMaximized || mobileMode)
+        className={`relative z-10 flex-1 overflow-hidden ${activeApp && (isMaximized || mobileMode)
             ? "p-2 flex flex-col"
             : "p-4 sm:p-5 flex gap-5"
-        }`}
+          }`}
       >
         {/* Windows Desktop Shortcut Icons Grid */}
         {!(activeApp && (isMaximized || mobileMode)) && (
@@ -616,13 +747,14 @@ export function IkkunOS({
             {/* App Content */}
             <div
               className={`flex-1 overflow-y-auto ${activeApp === "about" ||
-                  activeApp === "games" ||
-                  activeApp === "game-dash" ||
-                  activeApp === "game-platformer" ||
-                  activeApp === "game-usagimon" ||
-                  activeApp === "game-mikupix"
-                  ? "p-4 flex flex-col"
-                  : "p-5"
+                activeApp === "music" ||
+                activeApp === "games" ||
+                activeApp === "game-dash" ||
+                activeApp === "game-platformer" ||
+                activeApp === "game-usagimon" ||
+                activeApp === "game-mikupix"
+                ? "p-4 flex flex-col"
+                : "p-5"
                 }`}
             >
               {/* 1. GAMES (INDIVIDUAL GAME APPS + REPO GAMES) */}
@@ -1069,82 +1201,684 @@ export function IkkunOS({
 
               {/* 4. LAPTOP MUSIC PLAYER */}
               {activeApp === "music" && (() => {
-                const resolved = resolveMusicSource(activeMusicUrl);
+                const resolved = resolveMusicSource(activeMusicUrl, repeatOne);
+                const progressPct =
+                  audioProgress.duration > 0
+                    ? Math.min(100, (audioProgress.current / audioProgress.duration) * 100)
+                    : 0;
+                const masterVol = Math.max(0, Math.min(100, rigConfig.soundVolume ?? 75));
+                const effectiveVol = Math.round((masterVol * trackVolume) / 100);
                 return (
-                  <div className="space-y-4">
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        const next = musicInput.trim();
-                        if (!next) return;
-                        setActiveMusicUrl(next);
-                        try {
-                          localStorage.setItem(LAPTOP_MUSIC_KEY, next);
-                        } catch {
-                          // ignore storage errors
-                        }
-                        soundEngine.playClick();
-                      }}
-                      className="flex items-center gap-2"
-                    >
-                      <input
-                        type="url"
-                        value={musicInput}
-                        onChange={(e) => setMusicInput(e.target.value)}
-                        placeholder={
-                          locale === "vi"
-                            ? "Nhập link nhạc (YouTube, Spotify, MP3...)..."
-                            : "Paste music link (YouTube, Spotify, MP3...)..."
-                        }
-                        autoComplete="off"
-                        className="flex-1 rounded-xl bg-[#0c101c] border border-[#7dd3fc]/30 px-3.5 py-2 font-mono text-xs text-white placeholder:text-[#64748b] focus:outline-none focus:border-[#7dd3fc]"
-                        style={{ colorScheme: "dark" }}
-                        required
-                      />
-                      <button
-                        type="submit"
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#ec4899] to-[#8b5cf6] px-4 py-2 font-mono text-xs font-semibold text-white cursor-pointer hover:brightness-110 transition"
-                      >
-                        <Play className="h-3.5 w-3.5" />
-                        <span>{locale === "vi" ? "Phát nhạc" : "Play"}</span>
-                      </button>
-                    </form>
-
-                    {resolved?.kind === "audio" ? (
-                      <div className="rounded-xl bg-[#15182d] border border-white/10 p-6 flex flex-col items-center gap-4">
-                        <div className="h-16 w-16 rounded-2xl bg-gradient-to-br from-[#ec4899] to-[#8b5cf6] flex items-center justify-center shadow-lg">
-                          <Music className="h-8 w-8 text-white" />
-                        </div>
-                        <div className="font-mono text-xs text-[#7dd3fc] truncate max-w-full">
-                          {resolved.src}
-                        </div>
-                        <audio
-                          ref={audioRef}
-                          key={resolved.src}
-                          src={resolved.src}
-                          muted={!rigConfig.soundEnabled}
-                          controls
-                          autoPlay
-                          className="w-full"
-                        />
+                  <div className="flex-1 min-h-0 flex flex-col gap-3">
+                    {/* Top Mode Switcher + Repeat Toggle */}
+                    <div className="flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+                      <div className="inline-flex rounded-2xl bg-[#090c18]/90 border border-white/10 p-1 shadow-inner">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMusicMode("playlist");
+                            soundEngine.playClick();
+                          }}
+                          className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 font-mono text-xs transition-all cursor-pointer ${musicMode === "playlist"
+                              ? "bg-gradient-to-r from-[#ec4899] via-[#a855f7] to-[#6366f1] text-white font-semibold shadow-[0_2px_12px_rgba(236,72,153,0.35)]"
+                              : "text-[#94a3b8] hover:text-white"
+                            }`}
+                        >
+                          <ListMusic className="h-3.5 w-3.5" />
+                          <span>
+                            {locale === "vi"
+                              ? `Nhạc có sẵn (${playlistTracks.length})`
+                              : `Playlist (${playlistTracks.length})`}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMusicMode("youtube");
+                            soundEngine.playClick();
+                          }}
+                          className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 font-mono text-xs transition-all cursor-pointer ${musicMode === "youtube"
+                              ? "bg-gradient-to-r from-[#ef4444] via-[#ec4899] to-[#a855f7] text-white font-semibold shadow-[0_2px_12px_rgba(239,68,68,0.35)]"
+                              : "text-[#94a3b8] hover:text-white"
+                            }`}
+                        >
+                          <Link2 className="h-3.5 w-3.5" />
+                          <span>
+                            {locale === "vi" ? "Link YouTube" : "YouTube Link"}
+                          </span>
+                        </button>
                       </div>
-                    ) : resolved?.kind === "iframe" ? (
-                      <iframe
-                        ref={musicIframeRef}
-                        key={resolved.src}
-                        src={resolved.src}
-                        onLoad={syncMusicMute}
-                        title="Laptop Music Player"
-                        allow="autoplay; encrypted-media; picture-in-picture"
-                        allowFullScreen
-                        className="w-full h-[470px] rounded-xl border border-white/15 bg-[#05060b]"
-                      />
-                    ) : null}
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRepeatOne((p) => !p);
+                          soundEngine.playClick();
+                        }}
+                        title={
+                          locale === "vi"
+                            ? repeatOne
+                              ? "Đang lặp lại 1 bài"
+                              : "Đang phát vòng lặp cả danh sách"
+                            : repeatOne
+                              ? "Repeat One: ON"
+                              : "Loop Playlist: ON"
+                        }
+                        className={`inline-flex items-center gap-1.5 rounded-2xl px-3.5 py-1.5 font-mono text-xs border transition-all cursor-pointer ${repeatOne
+                            ? "bg-[#ec4899]/20 border-[#ec4899]/60 text-[#f9a8d4] shadow-[0_0_14px_rgba(236,72,153,0.25)]"
+                            : "bg-[#090c18]/80 border-white/10 text-[#cbd5e1] hover:bg-white/10"
+                          }`}
+                      >
+                        {repeatOne ? (
+                          <Repeat1 className="h-3.5 w-3.5 text-[#f472b6]" />
+                        ) : (
+                          <Repeat className="h-3.5 w-3.5 text-[#38bdf8]" />
+                        )}
+                        <span>
+                          {repeatOne
+                            ? locale === "vi"
+                              ? "Lặp 1 bài"
+                              : "Replay 1"
+                            : locale === "vi"
+                              ? "Lặp danh sách"
+                              : "Loop All"}
+                        </span>
+                      </button>
+                    </div>
+
+                    {musicMode === "playlist" ? (
+                      activeTrack ? (
+                        <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
+                          {/* LEFT COLUMN: Spinning Vinyl Disc Turntable */}
+                          <div className="md:col-span-7 relative overflow-hidden rounded-2xl border border-white/15 bg-[#090c18] shadow-2xl p-5 flex flex-col items-center justify-between gap-4">
+                            <img
+                              src={activeTrack.cover}
+                              alt=""
+                              aria-hidden="true"
+                              className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-25 blur-2xl scale-125"
+                            />
+                            <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0d1022]/70 via-[#10142a]/80 to-[#080a14]/95" />
+
+                            {/* Top Status + Song Volume Slider */}
+                            <div className="relative z-10 w-full flex flex-wrap items-center justify-between gap-2">
+                              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 font-mono text-[10px] text-[#f9a8d4]">
+                                <span
+                                  className={`h-1.5 w-1.5 rounded-full ${isAudioPlaying ? "bg-[#ec4899] animate-pulse" : "bg-[#64748b]"
+                                    }`}
+                                />
+                                <span>
+                                  {locale === "vi"
+                                    ? `Bài ${safeTrackIdx + 1} / ${playlistTracks.length}`
+                                    : `Track ${safeTrackIdx + 1} / ${playlistTracks.length}`}
+                                </span>
+                              </span>
+
+                              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 font-mono text-[10px] text-[#7dd3fc]">
+                                <span>
+                                  {repeatOne
+                                    ? locale === "vi"
+                                      ? "Lặp 1 bài"
+                                      : "Repeat 1"
+                                    : locale === "vi"
+                                      ? "Phát danh sách"
+                                      : "Playlist Loop"}
+                                </span>
+                              </span>
+                            </div>
+
+                            {/* Centerpiece Spinning Vinyl Disc + Tonearm */}
+                            <div className="relative z-10 my-auto flex items-center justify-center">
+                              <div
+                                className={`absolute h-48 w-48 rounded-full bg-gradient-to-tr from-[#ec4899]/35 via-[#a855f7]/25 to-[#38bdf8]/35 blur-xl transition-opacity duration-500 ${isAudioPlaying ? "opacity-100" : "opacity-35"
+                                  }`}
+                              />
+                              <div
+                                className="relative h-48 w-48 sm:h-52 sm:w-52 rounded-full p-3 shadow-[0_14px_40px_rgba(0,0,0,0.75)] border border-white/15 flex items-center justify-center animate-[spin_9s_linear_infinite]"
+                                style={{
+                                  animationPlayState: isAudioPlaying ? "running" : "paused",
+                                  background:
+                                    "radial-gradient(circle at center, #1e2235 0%, #0b0d16 34%, #151828 35%, #090b12 52%, #171a2b 53%, #080a10 72%, #141827 73%, #06080e 100%)",
+                                }}
+                              >
+                                <div className="pointer-events-none absolute inset-2 rounded-full border border-white/10" />
+                                <div className="pointer-events-none absolute inset-5 rounded-full border border-white/5" />
+                                <div className="pointer-events-none absolute inset-8 rounded-full border border-white/10" />
+                                <div className="relative h-24 w-24 sm:h-28 sm:w-28 rounded-full overflow-hidden border-4 border-[#13172b] shadow-inner">
+                                  <img
+                                    src={activeTrack.cover}
+                                    alt={activeTrack.title}
+                                    className="h-full w-full object-cover"
+                                  />
+                                </div>
+                              </div>
+
+                              <div
+                                className={`pointer-events-none absolute -top-1 -right-3 origin-top-right transition-transform duration-500 ${isAudioPlaying ? "rotate-[22deg]" : "rotate-0"
+                                  }`}
+                              >
+                                <div className="h-4 w-4 rounded-full bg-[#cbd5e1] border-2 border-[#090c18] shadow ml-auto" />
+                                <div className="w-1 h-24 bg-gradient-to-b from-[#cbd5e1] to-[#64748b] rounded-full mx-auto -mt-1 rotate-[12deg] origin-top shadow" />
+                              </div>
+                            </div>
+
+                            {/* Track Title + Single-Row Player Bar (matching reference) */}
+                            <div className="relative z-10 w-full space-y-3">
+                              <div className="text-center px-2">
+                                <div className="text-base font-bold text-white truncate">
+                                  {activeTrack.title}
+                                </div>
+                              </div>
+
+                              <div className="rounded-2xl bg-[#121629]/90 border border-white/10 px-3 py-2 flex items-center gap-2.5 shadow-lg">
+                                {/* Prev / Play-Pause / Next */}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    pauseYtIfActive();
+                                    shouldAutoPlayNextRef.current = true;
+                                    setCurrentTrackIdx(
+                                      (prev) =>
+                                        (prev - 1 + playlistTracks.length) %
+                                        playlistTracks.length
+                                    );
+                                    soundEngine.playClick();
+                                  }}
+                                  title={locale === "vi" ? "Bài trước" : "Previous"}
+                                  className="h-7 w-7 rounded-full hover:bg-white/10 flex items-center justify-center text-white transition cursor-pointer shrink-0"
+                                >
+                                  <SkipBack className="h-4 w-4 fill-white" />
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    togglePlaylistPlay();
+                                    soundEngine.playClick();
+                                  }}
+                                  title={isAudioPlaying ? (locale === "vi" ? "Tạm dừng" : "Pause") : (locale === "vi" ? "Phát nhạc" : "Play")}
+                                  className="h-9 w-9 rounded-full bg-white text-[#0b0e1d] hover:scale-105 flex items-center justify-center cursor-pointer shadow transition shrink-0"
+                                >
+                                  {isAudioPlaying ? (
+                                    <Pause className="h-4 w-4 fill-[#0b0e1d]" />
+                                  ) : (
+                                    <Play className="h-4 w-4 fill-[#0b0e1d] ml-0.5" />
+                                  )}
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    pauseYtIfActive();
+                                    shouldAutoPlayNextRef.current = true;
+                                    setCurrentTrackIdx(
+                                      (prev) => (prev + 1) % playlistTracks.length
+                                    );
+                                    soundEngine.playClick();
+                                  }}
+                                  title={locale === "vi" ? "Bài tiếp theo" : "Next"}
+                                  className="h-7 w-7 rounded-full hover:bg-white/10 flex items-center justify-center text-white transition cursor-pointer shrink-0"
+                                >
+                                  <SkipForward className="h-4 w-4 fill-white" />
+                                </button>
+
+                                {/* 2-Mode Replay Toggle: Normal Playlist Loop vs Repeat 1 (with small 1) */}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setRepeatOne((p) => !p);
+                                    soundEngine.playClick();
+                                  }}
+                                  title={
+                                    repeatOne
+                                      ? locale === "vi"
+                                        ? "Chế độ 2: Chỉ lặp lại bài này"
+                                        : "Mode 2: Repeat One Track"
+                                      : locale === "vi"
+                                        ? "Chế độ 1: Phát bình thường"
+                                        : "Mode 1: Normal Playlist"
+                                  }
+                                  className={`h-7 w-7 rounded-full hover:bg-white/10 flex items-center justify-center transition cursor-pointer shrink-0 ${repeatOne ? "text-[#f472b6] bg-[#ec4899]/15" : "text-[#cbd5e1]"
+                                    }`}
+                                >
+                                  {repeatOne ? (
+                                    <Repeat1 className="h-4 w-4" />
+                                  ) : (
+                                    <Repeat className="h-4 w-4" />
+                                  )}
+                                </button>
+
+                                {/* Current Time + Seek Bar + Duration */}
+                                <span className="font-mono text-[11px] text-white font-semibold tabular-nums shrink-0">
+                                  {formatAudioTime(audioProgress.current)}
+                                </span>
+
+                                <div className="relative flex-1 h-1.5 rounded-full bg-white/15 overflow-hidden">
+                                  <div
+                                    className="h-full rounded-full bg-gradient-to-r from-[#ec4899] via-[#a855f7] to-[#38bdf8] transition-[width] duration-150"
+                                    style={{ width: `${progressPct}%` }}
+                                  />
+                                  <input
+                                    type="range"
+                                    min={0}
+                                    max={audioProgress.duration || 0}
+                                    value={audioProgress.current}
+                                    onChange={(e) => {
+                                      const t = Number(e.target.value);
+                                      if (audioRef.current) audioRef.current.currentTime = t;
+                                      setAudioProgress((p) => ({ ...p, current: t }));
+                                    }}
+                                    aria-label="Seek Track"
+                                    className="absolute inset-0 h-full w-full opacity-0 cursor-pointer"
+                                  />
+                                </div>
+
+                                <span className="font-mono text-[11px] text-white font-semibold tabular-nums shrink-0">
+                                  {formatAudioTime(audioProgress.duration)}
+                                </span>
+
+                                {/* Vertical Track Volume Popover (click to open, closes when pointer leaves area) */}
+                                <div
+                                  className="relative shrink-0"
+                                  onMouseLeave={() => setTrackVolOpen(false)}
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() => setTrackVolOpen((p) => !p)}
+                                    title={
+                                      locale === "vi"
+                                        ? `Âm lượng bài hát: ${trackVolume}%`
+                                        : `Track Volume: ${trackVolume}%`
+                                    }
+                                    className="h-7 w-7 rounded-full hover:bg-white/10 flex items-center justify-center text-white cursor-pointer"
+                                  >
+                                    {rigConfig.soundEnabled && effectiveVol > 0 ? (
+                                      <Volume2 className="h-4 w-4" />
+                                    ) : (
+                                      <VolumeX className="h-4 w-4 text-[#64748b]" />
+                                    )}
+                                  </button>
+
+                                  {trackVolOpen && (
+                                    <div className="absolute left-1/2 -translate-x-1/2 bottom-full pb-2 z-30">
+                                      <div className="w-10 py-2.5 rounded-2xl bg-[#13172b]/95 border border-white/15 shadow-2xl flex flex-col items-center gap-2">
+                                        <span className="font-mono text-[9px] text-[#f9a8d4] tabular-nums select-none">
+                                          {rigConfig.soundEnabled ? `${trackVolume}%` : "0%"}
+                                        </span>
+                                        <input
+                                          type="range"
+                                          min={0}
+                                          max={100}
+                                          value={trackVolume}
+                                          onChange={(e) => setTrackVolume(Number(e.target.value))}
+                                          aria-label="Track Volume"
+                                          style={{ writingMode: "vertical-lr", direction: "rtl" }}
+                                          className="h-24 w-5 mx-auto block accent-[#ec4899] cursor-pointer"
+                                        />
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* RIGHT COLUMN: Full-height Playlist Queue */}
+                          <div className="md:col-span-5 rounded-2xl bg-[#090c18]/90 border border-white/10 p-3 flex flex-col gap-2 min-h-0">
+                            <div className="px-1.5 py-1 flex items-center justify-between border-b border-white/10 pb-2 shrink-0">
+                              <span className="font-mono text-[11px] uppercase tracking-wider text-white font-semibold">
+                                {locale === "vi" ? "Danh sách phát" : "Playlist"}
+                              </span>
+                              <span className="rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] text-[#f9a8d4]">
+                                {playlistTracks.length} {locale === "vi" ? "bài" : "tracks"}
+                              </span>
+                            </div>
+                            <div className="flex-1 min-h-0 overflow-y-auto space-y-1.5 pr-1">
+                              {playlistTracks.map((track, idx) => {
+                                const isActive = idx === safeTrackIdx;
+                                return (
+                                  <button
+                                    key={track.id}
+                                    type="button"
+                                    onClick={() => {
+                                      pauseYtIfActive();
+                                      if (idx === safeTrackIdx) {
+                                        togglePlaylistPlay();
+                                      } else {
+                                        shouldAutoPlayNextRef.current = true;
+                                        setCurrentTrackIdx(idx);
+                                      }
+                                      soundEngine.playClick();
+                                    }}
+                                    className={`w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-all cursor-pointer border ${isActive
+                                        ? "bg-gradient-to-r from-[#ec4899]/20 via-[#a855f7]/15 to-transparent border-[#ec4899]/45 text-white shadow-sm"
+                                        : "border-transparent hover:bg-white/5 text-[#cbd5e1]"
+                                      }`}
+                                  >
+                                    <span className="font-mono text-[11px] text-[#94a3b8] w-4 text-center shrink-0">
+                                      {isActive && isAudioPlaying ? (
+                                        <span className="inline-flex items-end gap-0.5 h-3">
+                                          <span className="w-0.5 h-2 bg-[#f472b6] rounded-full animate-pulse" />
+                                          <span className="w-0.5 h-3 bg-[#a855f7] rounded-full animate-pulse [animation-delay:150ms]" />
+                                          <span className="w-0.5 h-1.5 bg-[#38bdf8] rounded-full animate-pulse [animation-delay:300ms]" />
+                                        </span>
+                                      ) : (
+                                        idx + 1
+                                      )}
+                                    </span>
+                                    <img
+                                      src={track.cover}
+                                      alt={track.title}
+                                      className="h-10 w-10 rounded-lg object-cover border border-white/15 shrink-0"
+                                    />
+                                    <div className="flex-1 min-w-0">
+                                      <div className="text-xs font-semibold truncate">
+                                        {track.title}
+                                      </div>
+                                      <div className="font-mono text-[10px] text-[#94a3b8] truncate">
+                                        {isActive
+                                          ? isAudioPlaying
+                                            ? locale === "vi"
+                                              ? "Đang phát..."
+                                              : "Now playing..."
+                                            : locale === "vi"
+                                              ? "Đã chọn"
+                                              : "Selected"
+                                          : locale === "vi"
+                                            ? "Nhấn để phát"
+                                            : "Click to play"}
+                                      </div>
+                                    </div>
+                                    {isActive && (
+                                      <Music className="h-3.5 w-3.5 text-[#f472b6] shrink-0" />
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#13172d] via-[#0e1224] to-[#0a0d1a] border border-white/10 p-8 flex flex-col items-center justify-center text-center gap-3.5 shadow-xl">
+                          <div className="h-16 w-16 rounded-2xl bg-gradient-to-br from-[#ec4899] via-[#a855f7] to-[#6366f1] flex items-center justify-center shadow-[0_8px_28px_rgba(236,72,153,0.4)]">
+                            <Music className="h-8 w-8 text-white" />
+                          </div>
+                          <div className="space-y-1">
+                            <div className="text-base font-bold text-white">
+                              {locale === "vi"
+                                ? "Chưa có bài hát nào trong Playlist"
+                                : "Playlist is empty"}
+                            </div>
+                            <div className="font-mono text-xs text-[#94a3b8] max-w-sm">
+                              {locale === "vi"
+                                ? "Thêm bài hát MP3 trong Dev Studio, hoặc chuyển sang Link YouTube để nghe nhạc ngay."
+                                : "Add MP3 tracks in Dev Studio, or switch to YouTube Link to stream immediately."}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMusicMode("youtube");
+                              soundEngine.playClick();
+                            }}
+                            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#ef4444] via-[#ec4899] to-[#a855f7] px-4 py-2 font-mono text-xs font-semibold text-white shadow-[0_4px_16px_rgba(236,72,153,0.35)] hover:brightness-110 transition cursor-pointer"
+                          >
+                            <Link2 className="h-3.5 w-3.5" />
+                            <span>
+                              {locale === "vi" ? "Mở Link YouTube" : "Switch to YouTube Link"}
+                            </span>
+                          </button>
+                        </div>
+                      )
+                    ) : (
+                      <div className="flex-1 min-h-0 flex flex-col gap-3.5">
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            const next = musicInput.trim();
+                            if (!next) return;
+                            if (audioRef.current && !audioRef.current.paused) {
+                              audioRef.current.pause();
+                            }
+                            setIsAudioPlaying(false);
+                            setActiveMusicUrl(next);
+                            setYtStreamActive(true);
+                            setIsYtPlaying(true);
+                            try {
+                              localStorage.setItem(LAPTOP_MUSIC_KEY, next);
+                            } catch {
+                              // ignore storage errors
+                            }
+                            soundEngine.playClick();
+                          }}
+                          className="flex items-center gap-2 shrink-0"
+                        >
+                          <div className="relative flex-1">
+                            <Link2 className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#94a3b8]" />
+                            <input
+                              type="url"
+                              value={musicInput}
+                              onChange={(e) => setMusicInput(e.target.value)}
+                              placeholder={
+                                locale === "vi"
+                                  ? "Dán link YouTube hoặc file .mp3..."
+                                  : "Paste YouTube link or .mp3 URL..."
+                              }
+                              autoComplete="off"
+                              className="w-full rounded-xl bg-[#090c18] border border-white/15 pl-9 pr-3.5 py-2.5 font-mono text-xs text-white placeholder:text-[#64748b] focus:outline-none focus:border-[#ec4899]"
+                              style={{ colorScheme: "dark" }}
+                              required
+                            />
+                          </div>
+                          <button
+                            type="submit"
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#ef4444] via-[#ec4899] to-[#a855f7] px-4 py-2.5 font-mono text-xs font-semibold text-white cursor-pointer hover:brightness-110 shadow-[0_4px_16px_rgba(236,72,153,0.35)] transition shrink-0"
+                          >
+                            <Play className="h-3.5 w-3.5 fill-white" />
+                            <span>{locale === "vi" ? "Phát nhạc" : "Play"}</span>
+                          </button>
+                        </form>
+
+                        {resolved?.kind === "audio" ? (
+                          <div className="rounded-2xl bg-gradient-to-br from-[#14182f] to-[#0b0e1d] border border-white/10 p-6 flex flex-col items-center gap-4 shadow-xl">
+                            <div className="h-16 w-16 rounded-2xl bg-gradient-to-br from-[#ec4899] to-[#8b5cf6] flex items-center justify-center shadow-lg">
+                              <Music className="h-8 w-8 text-white" />
+                            </div>
+                            <div className="font-mono text-xs text-[#7dd3fc] truncate max-w-full">
+                              {resolved.src}
+                            </div>
+                            <audio
+                              ref={audioRef}
+                              key={resolved.src}
+                              src={resolved.src}
+                              muted={!rigConfig.soundEnabled}
+                              loop={repeatOne}
+                              controls
+                              autoPlay
+                              className="w-full"
+                            />
+                          </div>
+                        ) : ytStreamActive && resolved?.kind === "iframe" ? (
+                          <div className="flex-1 min-h-0 relative overflow-hidden rounded-2xl border border-white/15 bg-[#0b0e1d] shadow-2xl flex items-center">
+                            {resolved.ytId && (
+                              <img
+                                src={`https://img.youtube.com/vi/${resolved.ytId}/hqdefault.jpg`}
+                                alt=""
+                                aria-hidden="true"
+                                onError={(e) => {
+                                  e.currentTarget.style.display = "none";
+                                }}
+                                className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-30 blur-2xl scale-125"
+                              />
+                            )}
+                            <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-[#0d1022]/80 via-[#12162e]/80 to-[#090b16]/95" />
+
+                            <div className="relative z-10 p-5 flex flex-col sm:flex-row items-center gap-5">
+                              {resolved.ytId ? (
+                                <div className="relative w-full sm:w-52 aspect-video rounded-xl overflow-hidden border border-white/20 shadow-lg shrink-0 bg-gradient-to-br from-[#ef4444]/35 via-[#ec4899]/25 to-[#6366f1]/35 flex items-center justify-center">
+                                  <Music className="h-9 w-9 text-white/80" />
+                                  <img
+                                    src={`https://img.youtube.com/vi/${resolved.ytId}/hqdefault.jpg`}
+                                    alt="YouTube Thumbnail"
+                                    onError={(e) => {
+                                      e.currentTarget.style.display = "none";
+                                    }}
+                                    className="absolute inset-0 h-full w-full object-cover"
+                                  />
+                                  <div className="absolute top-2 left-2 rounded-md bg-black/70 px-2 py-0.5 font-mono text-[10px] text-[#f9a8d4] backdrop-blur-sm">
+                                    YouTube Stream
+                                  </div>
+                                </div>
+                              ) : (
+                                <div className="h-24 w-24 rounded-2xl bg-gradient-to-br from-[#ef4444] to-[#ec4899] flex items-center justify-center shrink-0 shadow-lg">
+                                  <Music className="h-10 w-10 text-white" />
+                                </div>
+                              )}
+
+                              <div className="flex-1 min-w-0 w-full flex flex-col gap-3">
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="min-w-0">
+                                    <div className="inline-flex items-center gap-1.5 rounded-full bg-[#ef4444]/20 border border-[#ef4444]/40 px-2.5 py-0.5 font-mono text-[10px] text-[#fca5a5] mb-1">
+                                      <span className="h-1.5 w-1.5 rounded-full bg-[#ef4444] animate-pulse" />
+                                      <span>{isYtPlaying ? (locale === "vi" ? "Đang phát trực tuyến" : "Streaming") : (locale === "vi" ? "Đã tạm dừng" : "Paused")}</span>
+                                    </div>
+                                    <div className="text-sm font-bold text-white truncate">
+                                      {activeMusicUrl}
+                                    </div>
+                                  </div>
+                                  <span
+                                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-mono text-[10px] border shrink-0 ${rigConfig.soundEnabled
+                                        ? "bg-[#38bdf8]/10 border-[#38bdf8]/30 text-[#7dd3fc]"
+                                        : "bg-white/5 border-white/10 text-[#64748b]"
+                                      }`}
+                                  >
+                                    {rigConfig.soundEnabled ? (
+                                      <Volume2 className="h-3 w-3" />
+                                    ) : (
+                                      <VolumeX className="h-3 w-3" />
+                                    )}
+                                    <span>{rigConfig.soundEnabled ? "ON" : "MUTED"}</span>
+                                  </span>
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-2.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      toggleYtPlay();
+                                      soundEngine.playClick();
+                                    }}
+                                    className="h-9 px-4 rounded-full bg-gradient-to-r from-[#ef4444] via-[#ec4899] to-[#a855f7] hover:brightness-110 inline-flex items-center gap-1.5 text-xs font-semibold text-white cursor-pointer shadow-[0_4px_18px_rgba(236,72,153,0.4)] transition"
+                                  >
+                                    {isYtPlaying ? (
+                                      <Pause className="h-3.5 w-3.5" />
+                                    ) : (
+                                      <Play className="h-3.5 w-3.5 fill-white" />
+                                    )}
+                                    <span>
+                                      {isYtPlaying
+                                        ? locale === "vi"
+                                          ? "Tạm dừng"
+                                          : "Pause"
+                                        : locale === "vi"
+                                          ? "Tiếp tục"
+                                          : "Resume"}
+                                    </span>
+                                  </button>
+                                  <a
+                                    href={activeMusicUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="h-9 px-3.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/10 inline-flex items-center gap-1.5 font-mono text-[11px] text-white transition"
+                                  >
+                                    <ExternalLink className="h-3.5 w-3.5" />
+                                    <span>{locale === "vi" ? "Mở YouTube" : "Open YouTube"}</span>
+                                  </a>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="flex-1 min-h-0 rounded-2xl bg-[#090c18]/85 border border-white/10 p-6 flex flex-col items-center justify-center text-center gap-2.5">
+                            <Link2 className="h-8 w-8 text-[#ec4899]" />
+                            <div className="text-sm font-semibold text-white">
+                              {isAudioPlaying && activeTrack
+                                ? locale === "vi"
+                                  ? `Đang phát nền: ${activeTrack.title}`
+                                  : `Playing in background: ${activeTrack.title}`
+                                : locale === "vi"
+                                  ? "Nhập link YouTube và bấm Phát nhạc"
+                                  : "Paste a YouTube link and press Play"}
+                            </div>
+                            <div className="font-mono text-xs text-[#94a3b8] max-w-md">
+                              {locale === "vi"
+                                ? "Nhạc trong Playlist sẽ tiếp tục phát cho đến khi bạn nhập và phát link YouTube mới."
+                                : "Playlist audio keeps playing until you submit a new YouTube link."}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 );
               })()}
             </div>
           </div>
+        )}
+
+        {/* Persistent Audio & YouTube Stream (stays mounted when minimized or switching tabs) */}
+        {openTabs.includes("music") && (
+          <>
+            {activeTrack && (
+              <audio
+                ref={audioRef}
+                key={activeTrack.src}
+                src={activeTrack.src}
+                preload="metadata"
+                muted={!rigConfig.soundEnabled || rigConfig.soundVolume <= 0 || trackVolume <= 0}
+                loop={repeatOne}
+                onPlay={() => setIsAudioPlaying(true)}
+                onPause={() => setIsAudioPlaying(false)}
+                onTimeUpdate={(e) => {
+                  const el = e.currentTarget;
+                  setAudioProgress({
+                    current: el.currentTime,
+                    duration: el.duration || 0,
+                  });
+                }}
+                onLoadedMetadata={(e) => {
+                  const el = e.currentTarget;
+                  const masterVol = Math.max(0, Math.min(100, rigConfig.soundVolume ?? 75));
+                  const effectiveVol = Math.round((masterVol * trackVolume) / 100);
+                  el.volume = effectiveVol / 100;
+                  setAudioProgress({
+                    current: el.currentTime,
+                    duration: el.duration || 0,
+                  });
+                  if (shouldAutoPlayNextRef.current) {
+                    shouldAutoPlayNextRef.current = false;
+                    void el.play().catch(() => { });
+                  }
+                }}
+                onEnded={handleTrackEnded}
+                className="hidden"
+              />
+            )}
+            {ytStreamActive && (() => {
+              const ytResolved = resolveMusicSource(activeMusicUrl, repeatOne);
+              if (ytResolved?.kind !== "iframe") return null;
+              return (
+                <iframe
+                  ref={musicIframeRef}
+                  key={ytResolved.src}
+                  src={ytResolved.src}
+                  onLoad={syncMusicMute}
+                  title="Laptop Music Player"
+                  allow="autoplay; encrypted-media; picture-in-picture"
+                  className="w-px h-px opacity-0 pointer-events-none absolute -z-10"
+                />
+              );
+            })()}
+          </>
         )}
       </div>
 

@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
-import { Check, ImagePlus, Plus, Save, Trash2, X } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { ArrowDown, ArrowUp, Check, ImagePlus, Music, Pencil, Plus, Save, Trash2, X } from "lucide-react";
 import {
   type CustomAppConfig,
+  type MusicTrackConfig,
   type RigConfig,
   type WorkspaceConfig,
 } from "@/components/three/rigConfig";
@@ -14,6 +15,7 @@ const BUILTIN_APPS: { id: string; label: string }[] = [
   { id: "game-platformer", label: "Platformer 2D" },
   { id: "game-usagimon", label: "UsagiMon RPG" },
   { id: "game-mikupix", label: "MikuPix Studio" },
+  { id: "music", label: "Music Player (Laptop)" },
 ];
 
 interface DevStudioDrawerProps {
@@ -37,10 +39,15 @@ export function DevStudioDrawer({
   const [newPlayUrl, setNewPlayUrl] = useState("");
   const [newRepoUrl, setNewRepoUrl] = useState("");
   const [newIconPath, setNewIconPath] = useState("");
+  const [editingAppId, setEditingAppId] = useState<string | null>(null);
+  const [newTrackTitle, setNewTrackTitle] = useState("");
+  const [newTrackCover, setNewTrackCover] = useState("");
+  const [newTrackSrc, setNewTrackSrc] = useState("");
+  const [editingTrackId, setEditingTrackId] = useState<string | null>(null);
 
   const uploadToProject = async (
     file: File,
-    folder: "screen" | "icons" | "hero",
+    folder: "screen" | "icons" | "hero" | "music" | "audio",
     onUploaded: (publicPath: string) => void
   ) => {
     const reader = new FileReader();
@@ -79,6 +86,7 @@ export function DevStudioDrawer({
       laptopWallpaper: rigConfig.laptopWallpaper,
       wallPosterLeft: rigConfig.wallPosterLeft,
       wallPosterRight: rigConfig.wallPosterRight,
+      musicPlaylist: rigConfig.musicPlaylist ?? [],
       hiddenApps: rigConfig.hiddenApps,
       appIcons: rigConfig.appIcons,
       customApps: rigConfig.customApps,
@@ -134,26 +142,100 @@ export function DevStudioDrawer({
     onUpdateRig({ hiddenApps: nextHidden });
   };
 
-  const handleAddCustomApp = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newLabel.trim()) return;
-    const id = `app-${Date.now()}`;
-    const nextApp: CustomAppConfig = {
-      id,
-      label: newLabel.trim(),
-      windowTitle: `${newLabel.trim()} — ${newEngine.trim() || "App"}`,
-      engine: newEngine.trim() || "Web App",
-      icon: newIconPath.trim() || "",
-      playUrl: newPlayUrl.trim() || undefined,
-      repoUrl: newRepoUrl.trim() || "",
-      gradient: "from-[#7856c9] to-[#7dd3fc]",
-    };
-    onUpdateRig({ customApps: [...rigConfig.customApps, nextApp] });
+  const resetAppForm = () => {
+    setEditingAppId(null);
     setNewLabel("");
     setNewEngine("");
     setNewPlayUrl("");
     setNewRepoUrl("");
     setNewIconPath("");
+  };
+
+  const startEditApp = (app: CustomAppConfig) => {
+    setEditingAppId(app.id);
+    setNewLabel(app.label);
+    setNewEngine(app.engine);
+    setNewPlayUrl(app.playUrl ?? "");
+    setNewRepoUrl(app.repoUrl ?? "");
+    setNewIconPath(app.icon ?? "");
+  };
+
+  const handleSubmitCustomApp = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newLabel.trim()) return;
+    const label = newLabel.trim();
+    const engine = newEngine.trim() || "Web App";
+    if (editingAppId) {
+      onUpdateRig({
+        customApps: rigConfig.customApps.map((app) =>
+          app.id === editingAppId
+            ? {
+                ...app,
+                label,
+                windowTitle: `${label} — ${newEngine.trim() || "App"}`,
+                engine,
+                icon: newIconPath.trim() || "",
+                playUrl: newPlayUrl.trim() || undefined,
+                repoUrl: newRepoUrl.trim() || "",
+              }
+            : app
+        ),
+      });
+    } else {
+      const nextApp: CustomAppConfig = {
+        id: `app-${Date.now()}`,
+        label,
+        windowTitle: `${label} — ${newEngine.trim() || "App"}`,
+        engine,
+        icon: newIconPath.trim() || "",
+        playUrl: newPlayUrl.trim() || undefined,
+        repoUrl: newRepoUrl.trim() || "",
+        gradient: "from-[#7856c9] to-[#7dd3fc]",
+      };
+      onUpdateRig({ customApps: [...rigConfig.customApps, nextApp] });
+    }
+    resetAppForm();
+  };
+
+  const resetTrackForm = () => {
+    setEditingTrackId(null);
+    setNewTrackTitle("");
+    setNewTrackCover("");
+    setNewTrackSrc("");
+  };
+
+  const startEditTrack = (track: MusicTrackConfig) => {
+    setEditingTrackId(track.id);
+    setNewTrackTitle(track.title);
+    setNewTrackCover(track.cover);
+    setNewTrackSrc(track.src);
+  };
+
+  const handleSubmitTrack = (e: FormEvent) => {
+    e.preventDefault();
+    if (!newTrackTitle.trim() || !newTrackSrc.trim()) return;
+    const title = newTrackTitle.trim();
+    const cover = newTrackCover.trim() || "/images/screen/laptop_screen.jpg";
+    const src = newTrackSrc.trim();
+    const list = rigConfig.musicPlaylist ?? [];
+    if (editingTrackId) {
+      onUpdateRig({
+        musicPlaylist: list.map((track) =>
+          track.id === editingTrackId ? { ...track, title, cover, src } : track
+        ),
+      });
+    } else {
+      const nextTrack: MusicTrackConfig = {
+        id: `track-${Date.now()}`,
+        title,
+        cover,
+        src,
+      };
+      onUpdateRig({
+        musicPlaylist: [...list, nextTrack],
+      });
+    }
+    resetTrackForm();
   };
 
   return (
@@ -374,32 +456,247 @@ export function DevStudioDrawer({
           {rigConfig.customApps.map((ca) => (
             <div
               key={ca.id}
-              className="flex items-center justify-between gap-2 rounded-lg bg-void/60 px-2.5 py-1.5 border border-spectral/25"
+              className={`flex items-center justify-between gap-2 rounded-lg bg-void/60 px-2.5 py-1.5 border ${
+                editingAppId === ca.id ? "border-spectral" : "border-spectral/25"
+              }`}
             >
               <span className="text-xs text-white truncate">{ca.label}</span>
-              <button
-                type="button"
-                onClick={() =>
-                  onUpdateRig({
-                    customApps: rigConfig.customApps.filter((x) => x.id !== ca.id),
-                  })
-                }
-                className="text-rose-400 hover:text-rose-300 cursor-pointer"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => startEditApp(ca)}
+                  title={locale === "vi" ? "Chỉnh sửa ứng dụng" : "Edit app"}
+                  className="text-spectral hover:text-white cursor-pointer"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onUpdateRig({
+                      customApps: rigConfig.customApps.filter((x) => x.id !== ca.id),
+                    });
+                    if (editingAppId === ca.id) resetAppForm();
+                  }}
+                  title={locale === "vi" ? "Xóa ứng dụng" : "Delete app"}
+                  className="text-rose-400 hover:text-rose-300 cursor-pointer"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </div>
           ))}
         </div>
       </div>
 
-      {/* Add New App Form */}
+      {/* Music Playlist (Laptop) */}
+      <div className="space-y-2.5">
+        <div className="font-mono text-[11px] text-muted uppercase flex items-center gap-1.5">
+          <Music className="h-3.5 w-3.5 text-pink-400" />
+          <span>{locale === "vi" ? "Danh sách nhạc (Laptop)" : "Music Playlist (Laptop)"}</span>
+        </div>
+
+        {(rigConfig.musicPlaylist ?? []).length > 0 && (
+          <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
+            {(rigConfig.musicPlaylist ?? []).map((track, idx, arr) => (
+              <div
+                key={track.id}
+                className={`flex items-center justify-between gap-2 rounded-lg bg-void/60 px-2.5 py-1.5 border ${
+                  editingTrackId === track.id ? "border-pink-400" : "border-white/10"
+                }`}
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="font-mono text-[10px] text-muted w-4 text-center shrink-0">
+                    {idx + 1}
+                  </span>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={track.cover}
+                    alt={track.title}
+                    className="h-7 w-7 rounded object-cover shrink-0 border border-white/15"
+                  />
+                  <div className="min-w-0">
+                    <div className="text-xs text-white truncate">{track.title}</div>
+                    <div className="font-mono text-[10px] text-muted truncate">{track.src}</div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    disabled={idx === 0}
+                    onClick={() => {
+                      const next = [...arr];
+                      [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+                      onUpdateRig({ musicPlaylist: next });
+                    }}
+                    title={locale === "vi" ? "Lên trên" : "Move up"}
+                    className="text-spectral hover:text-white disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer p-0.5"
+                  >
+                    <ArrowUp className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={idx === arr.length - 1}
+                    onClick={() => {
+                      const next = [...arr];
+                      [next[idx], next[idx + 1]] = [next[idx + 1], next[idx]];
+                      onUpdateRig({ musicPlaylist: next });
+                    }}
+                    title={locale === "vi" ? "Xuống dưới" : "Move down"}
+                    className="text-spectral hover:text-white disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer p-0.5"
+                  >
+                    <ArrowDown className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => startEditTrack(track)}
+                    title={locale === "vi" ? "Chỉnh sửa bài hát" : "Edit track"}
+                    className="text-pink-300 hover:text-white cursor-pointer p-0.5"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onUpdateRig({
+                        musicPlaylist: arr.filter((t) => t.id !== track.id),
+                      });
+                      if (editingTrackId === track.id) resetTrackForm();
+                    }}
+                    title={locale === "vi" ? "Xóa bài hát" : "Delete track"}
+                    className="text-rose-400 hover:text-rose-300 cursor-pointer p-0.5"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <form
+          onSubmit={handleSubmitTrack}
+          className="space-y-2 rounded-xl bg-void/60 p-3 border border-white/10"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="font-mono text-[11px] text-pink-300 uppercase">
+              {editingTrackId
+                ? locale === "vi"
+                  ? "✎ Chỉnh sửa bài hát"
+                  : "✎ Edit Track"
+                : locale === "vi"
+                  ? "+ Thêm bài hát (MP3)"
+                  : "+ Add Track (MP3)"}
+            </div>
+            {editingTrackId && (
+              <button
+                type="button"
+                onClick={resetTrackForm}
+                className="font-mono text-[10px] text-muted hover:text-white cursor-pointer"
+              >
+                {locale === "vi" ? "Hủy" : "Cancel"}
+              </button>
+            )}
+          </div>
+          <input
+            type="text"
+            value={newTrackTitle}
+            onChange={(e) => setNewTrackTitle(e.target.value)}
+            placeholder={locale === "vi" ? "Tên bài hát *" : "Track title *"}
+            required
+            className="w-full rounded-lg bg-void/90 border border-white/15 px-2.5 py-1.5 text-xs text-white"
+          />
+          <div className="flex items-center gap-1.5">
+            <input
+              type="text"
+              value={newTrackCover}
+              onChange={(e) => setNewTrackCover(e.target.value)}
+              placeholder={locale === "vi" ? "Ảnh bìa (/images/music/...)" : "Cover image URL"}
+              className="flex-1 rounded-lg bg-void/90 border border-white/15 px-2.5 py-1.5 font-mono text-[11px] text-white"
+            />
+            <label className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-void/90 px-2 py-1.5 font-mono text-[10px] text-spectral cursor-pointer shrink-0">
+              <ImagePlus className="h-3 w-3" />
+              <span>{locale === "vi" ? "Ảnh" : "Cover"}</span>
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) {
+                    void uploadToProject(f, "music", (p) => setNewTrackCover(p));
+                  }
+                }}
+              />
+            </label>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <input
+              type="text"
+              value={newTrackSrc}
+              onChange={(e) => setNewTrackSrc(e.target.value)}
+              placeholder={locale === "vi" ? "File MP3 (/audio/...) *" : "MP3 URL (/audio/...) *"}
+              required
+              className="flex-1 rounded-lg bg-void/90 border border-white/15 px-2.5 py-1.5 font-mono text-[11px] text-white"
+            />
+            <label className="inline-flex items-center gap-1 rounded-lg border border-pink-400/40 bg-pink-500/15 px-2 py-1.5 font-mono text-[10px] text-pink-300 cursor-pointer shrink-0">
+              <Music className="h-3 w-3" />
+              <span>MP3</span>
+              <input
+                type="file"
+                accept="audio/*"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) {
+                    void uploadToProject(f, "audio", (p) => setNewTrackSrc(p));
+                  }
+                }}
+              />
+            </label>
+          </div>
+          <button
+            type="submit"
+            className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-pink-500/20 border border-pink-400/40 py-1.5 font-mono text-xs text-pink-200 hover:bg-pink-500/30 cursor-pointer"
+          >
+            {editingTrackId ? <Save className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+            <span>
+              {editingTrackId
+                ? locale === "vi"
+                  ? "Lưu bài hát"
+                  : "Save Track"
+                : locale === "vi"
+                  ? "Thêm vào Playlist"
+                  : "Add to Playlist"}
+            </span>
+          </button>
+        </form>
+      </div>
+
+      {/* Add / Edit App Form */}
       <form
-        onSubmit={handleAddCustomApp}
+        onSubmit={handleSubmitCustomApp}
         className="space-y-2 rounded-xl bg-void/60 p-3 border border-white/10"
       >
-        <div className="font-mono text-[11px] text-spectral uppercase">
-          {locale === "vi" ? "+ Thêm ứng dụng mới" : "+ Add New App"}
+        <div className="flex items-center justify-between gap-2">
+          <div className="font-mono text-[11px] text-spectral uppercase">
+            {editingAppId
+              ? locale === "vi"
+                ? "✎ Chỉnh sửa ứng dụng"
+                : "✎ Edit App"
+              : locale === "vi"
+                ? "+ Thêm ứng dụng mới"
+                : "+ Add New App"}
+          </div>
+          {editingAppId && (
+            <button
+              type="button"
+              onClick={resetAppForm}
+              className="font-mono text-[10px] text-muted hover:text-white cursor-pointer"
+            >
+              {locale === "vi" ? "Hủy" : "Cancel"}
+            </button>
+          )}
         </div>
         <input
           type="text"
@@ -453,8 +750,16 @@ export function DevStudioDrawer({
           type="submit"
           className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-white/10 hover:bg-white/20 py-1.5 font-mono text-xs text-white cursor-pointer"
         >
-          <Plus className="h-3.5 w-3.5" />
-          <span>{locale === "vi" ? "Thêm lên màn hình" : "Add to Desktop"}</span>
+          {editingAppId ? <Save className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+          <span>
+            {editingAppId
+              ? locale === "vi"
+                ? "Lưu ứng dụng"
+                : "Save App"
+              : locale === "vi"
+                ? "Thêm lên màn hình"
+                : "Add to Desktop"}
+          </span>
         </button>
       </form>
 

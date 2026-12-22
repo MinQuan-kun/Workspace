@@ -448,6 +448,7 @@ export function WorkspaceScene() {
     () => getUtc7TimeWeights().phase
   );
   const [isMobileView, setIsMobileView] = useState(false);
+  const [volumeOpen, setVolumeOpen] = useState(false);
   const [rigConfig, setRigConfig] = useState<RigConfig>(DEFAULT_RIG_CONFIG);
   const [devOpen, setDevOpen] = useState(false);
   const [osContainer, setOsContainer] = useState<HTMLDivElement | null>(null);
@@ -520,9 +521,15 @@ export function WorkspaceScene() {
         const raw = localStorage.getItem(RIG_STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw) as Partial<RigConfig>;
-          if (typeof parsed.soundEnabled === "boolean") {
-            setRigConfig((prev) => ({ ...prev, soundEnabled: parsed.soundEnabled! }));
-          }
+          setRigConfig((prev) => ({
+            ...prev,
+            ...(typeof parsed.soundEnabled === "boolean"
+              ? { soundEnabled: parsed.soundEnabled }
+              : {}),
+            ...(typeof parsed.soundVolume === "number"
+              ? { soundVolume: Math.max(0, Math.min(100, parsed.soundVolume)) }
+              : {}),
+          }));
         }
       } catch {
         // ignore storage errors
@@ -537,7 +544,10 @@ export function WorkspaceScene() {
       try {
         localStorage.setItem(
           RIG_STORAGE_KEY,
-          JSON.stringify({ soundEnabled: next.soundEnabled })
+          JSON.stringify({
+            soundEnabled: next.soundEnabled,
+            soundVolume: next.soundVolume,
+          })
         );
       } catch {
         // ignore storage errors
@@ -598,7 +608,8 @@ export function WorkspaceScene() {
 
   useEffect(() => {
     rigConfigRef.current = rigConfig;
-    soundEngine.enabled = rigConfig.soundEnabled;
+    soundEngine.enabled = rigConfig.soundEnabled && rigConfig.soundVolume > 0;
+    soundEngine.volume = rigConfig.soundVolume / 100;
   }, [rigConfig]);
 
   useEffect(() => {
@@ -3351,6 +3362,7 @@ export function WorkspaceScene() {
             variant="laptop"
             deviceLabel="NITRO V15"
             isFocused={cameraMode === "laptop"}
+            autoStartMusic={!isLoading}
             rigConfig={rigConfig}
             onFocusMonitor={() => setCameraMode("laptop")}
             onToggleLocale={() => {
@@ -3384,20 +3396,48 @@ export function WorkspaceScene() {
               <span className="font-mono text-[11px] text-spectral uppercase tracking-wider">
                 {cameraMode === "laptop" ? "NITRO V15" : "IKKUN.OS"}
               </span>
-              <button
-                type="button"
-                onClick={() =>
-                  updateRig({ soundEnabled: !rigConfig.soundEnabled })
-                }
-                title="Toggle Sound SFX"
-                className="h-8 w-8 rounded-full bg-white/10 flex items-center justify-center text-light cursor-pointer"
-              >
-                {rigConfig.soundEnabled ? (
-                  <Volume2 className="h-4 w-4 text-spectral" />
-                ) : (
-                  <VolumeX className="h-4 w-4 text-muted" />
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setVolumeOpen((p) => !p)}
+                  title={locale === "vi" ? "Âm lượng tổng" : "Master Volume"}
+                  className="h-8 w-8 rounded-full bg-white/10 flex items-center justify-center text-light cursor-pointer"
+                >
+                  {rigConfig.soundEnabled && rigConfig.soundVolume > 0 ? (
+                    <Volume2 className="h-4 w-4 text-spectral" />
+                  ) : (
+                    <VolumeX className="h-4 w-4 text-muted" />
+                  )}
+                </button>
+                {volumeOpen && (
+                  <div
+                    onMouseLeave={() => setVolumeOpen(false)}
+                    className="absolute left-1/2 -translate-x-1/2 top-full pt-2 z-50"
+                  >
+                    <div className="w-11 py-3 rounded-2xl glass-panel-elevated border border-lavender/35 shadow-2xl flex flex-col items-center gap-2">
+                      <span className="font-mono text-[10px] text-spectral tabular-nums select-none">
+                        {rigConfig.soundEnabled ? `${rigConfig.soundVolume}%` : "0%"}
+                      </span>
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        value={rigConfig.soundEnabled ? rigConfig.soundVolume : 0}
+                        onChange={(e) => {
+                          const vol = Number(e.target.value);
+                          updateRig({
+                            soundVolume: vol,
+                            soundEnabled: vol > 0,
+                          });
+                        }}
+                        aria-label="Master Volume"
+                        style={{ writingMode: "vertical-lr", direction: "rtl" }}
+                        className="h-24 w-5 mx-auto block accent-[#7dd3fc] cursor-pointer"
+                      />
+                    </div>
+                  </div>
                 )}
-              </button>
+              </div>
             </div>
           </div>
           <div className="flex-1 min-h-0">
@@ -3486,18 +3526,53 @@ export function WorkspaceScene() {
               <span>{timeOfDayLabel}</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => updateRig({ soundEnabled: !rigConfig.soundEnabled })}
-              title="Toggle Sound SFX"
-              className="h-9 w-9 rounded-full glass-panel hover:border-lavender/45 flex items-center justify-center text-light cursor-pointer"
+            <div
+              className="relative"
+              onMouseLeave={() => setVolumeOpen(false)}
             >
-              {rigConfig.soundEnabled ? (
-                <Volume2 className="h-4 w-4 text-spectral" />
-              ) : (
-                <VolumeX className="h-4 w-4 text-muted" />
+              <button
+                type="button"
+                onClick={() => setVolumeOpen((p) => !p)}
+                title={
+                  locale === "vi"
+                    ? `Âm lượng tổng: ${rigConfig.soundEnabled ? rigConfig.soundVolume : 0}%`
+                    : `Master Volume: ${rigConfig.soundEnabled ? rigConfig.soundVolume : 0}%`
+                }
+                className="h-9 w-9 rounded-full glass-panel hover:border-lavender/45 flex items-center justify-center text-light cursor-pointer"
+              >
+                {rigConfig.soundEnabled && rigConfig.soundVolume > 0 ? (
+                  <Volume2 className="h-4 w-4 text-spectral" />
+                ) : (
+                  <VolumeX className="h-4 w-4 text-muted" />
+                )}
+              </button>
+
+              {volumeOpen && (
+                <div className="absolute left-1/2 -translate-x-1/2 top-full pt-2 z-50">
+                  <div className="w-11 py-3 rounded-2xl glass-panel-elevated border border-lavender/35 shadow-2xl flex flex-col items-center gap-2">
+                    <span className="font-mono text-[10px] text-spectral tabular-nums select-none">
+                      {rigConfig.soundEnabled ? `${rigConfig.soundVolume}%` : "0%"}
+                    </span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={rigConfig.soundEnabled ? rigConfig.soundVolume : 0}
+                      onChange={(e) => {
+                        const vol = Number(e.target.value);
+                        updateRig({
+                          soundVolume: vol,
+                          soundEnabled: vol > 0,
+                        });
+                      }}
+                      aria-label="Master Volume"
+                      style={{ writingMode: "vertical-lr", direction: "rtl" }}
+                      className="h-28 w-5 mx-auto block accent-[#7dd3fc] cursor-pointer"
+                    />
+                  </div>
+                </div>
               )}
-            </button>
+            </div>
 
             {IS_DEV_MODE && (
               <button

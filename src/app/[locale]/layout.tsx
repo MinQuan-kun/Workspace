@@ -61,8 +61,11 @@ export async function generateMetadata({
     },
     description,
     keywords: [
+      "Ikkun workspace",
+      "ikkun-workspace",
       "Nguyen Huu Minh Quan",
       "Nguyễn Hữu Minh Quân",
+      "Minh Quan Portfolio",
       "Ikkun",
       "IKKUN.OS",
       "IKKUN.EXE",
@@ -124,6 +127,13 @@ export async function generateMetadata({
       icon: "/images/character/avatar.jpg",
       apple: "/images/character/avatar.jpg",
     },
+    ...(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
+      ? {
+          verification: {
+            google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION,
+          },
+        }
+      : {}),
   };
 }
 

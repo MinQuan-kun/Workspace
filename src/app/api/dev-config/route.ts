@@ -42,16 +42,44 @@ export async function POST(req: Request) {
   try {
     const body = await req.json();
 
-    // Handle optional base64 image upload into public/images/...
+    // Handle optional base64 image or audio upload into public/images/... or public/audio/...
     if (body.uploadImage) {
       const { folder, filename, dataUrl } = body.uploadImage as {
-        folder: "screen" | "icons" | "hero";
+        folder: "screen" | "icons" | "hero" | "music" | "audio";
         filename: string;
         dataUrl: string;
       };
-      const safeFolder =
-        folder === "icons" ? "icons" : folder === "hero" ? "hero" : "screen";
       const safeName = filename.replace(/[^a-zA-Z0-9._-]/g, "_");
+      if (folder === "audio") {
+        const audioMatch = dataUrl.match(
+          /^data:audio\/([a-zA-Z0-9+.-]+);base64,(.+)$/
+        );
+        if (!audioMatch) {
+          return NextResponse.json(
+            { error: "Invalid audio data" },
+            { status: 400 }
+          );
+        }
+        const dir = path.join(process.cwd(), "public", "audio");
+        await fs.mkdir(dir, { recursive: true });
+        await fs.writeFile(
+          path.join(dir, safeName),
+          Buffer.from(audioMatch[2], "base64")
+        );
+        return NextResponse.json({
+          ok: true,
+          publicPath: `/audio/${safeName}`,
+        });
+      }
+
+      const safeFolder =
+        folder === "icons"
+          ? "icons"
+          : folder === "hero"
+            ? "hero"
+            : folder === "music"
+              ? "music"
+              : "screen";
       const match = dataUrl.match(
         /^data:image\/([a-zA-Z0-9+.-]+);base64,(.+)$/
       );
