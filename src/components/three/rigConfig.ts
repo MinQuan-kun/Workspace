@@ -18,6 +18,13 @@ export interface MusicTrackConfig {
   src: string;
 }
 
+export interface BuiltinAppOverride {
+  label?: string;
+  engine?: string;
+  playUrl?: string;
+  repoUrl?: string;
+}
+
 export interface WorkspaceConfig {
   accentColor: string;
   christmasEvent: boolean;
@@ -29,6 +36,7 @@ export interface WorkspaceConfig {
   musicPlaylist: MusicTrackConfig[];
   hiddenApps: string[];
   appIcons: Record<string, string>;
+  builtinApps?: Record<string, BuiltinAppOverride>;
   customApps: CustomAppConfig[];
 }
 

@@ -1,7 +1,7 @@
 {
   "accentColor": "#7856c9",
-  "christmasEvent": true,
-  "newYearEvent": false,
+  "christmasEvent": false,
+  "newYearEvent": true,
   "mainWallpaper": "/images/screen/main_screen.jpg",
   "laptopWallpaper": "/images/screen/laptop_screen.jpg",
   "wallPosterLeft": "/images/hero/pic2.jpg",
@@ -53,6 +53,14 @@
     "about": "/images/icons/about.jpg",
     "game-platformer": "/images/icons/platformer.png",
     "music": "/images/icons/Gemini_Generated_Image_d74a156f15319f92.png"
+  },
+  "builtinApps": {
+    "game-platformer": {
+      "label": "Bunny adventure",
+      "engine": "Unity WebGL",
+      "playUrl": "https://gamebeta2d.netlify.app",
+      "repoUrl": "https://github.com/minquan-kun/2d_platformer"
+    }
   },
   "customApps": [
     {

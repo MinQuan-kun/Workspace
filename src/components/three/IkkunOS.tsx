@@ -429,6 +429,14 @@ export function IkkunOS({
     setBootNonce((n) => n + 1);
   };
 
+  const builtinOv = rigConfig.builtinApps ?? {};
+  const getBuiltinTitle = (id: string, fallbackLabel: string, fallbackEngine: string) => {
+    const ov = builtinOv[id];
+    const lbl = ov?.label?.trim() || fallbackLabel;
+    const eng = ov?.engine?.trim() || fallbackEngine;
+    return `${lbl} — ${eng}`;
+  };
+
   const baseMainDesktopIcons: {
     id: AppId;
     label: string;
@@ -439,39 +447,40 @@ export function IkkunOS({
   }[] = [
       {
         id: "about",
-        label: "About Me",
-        windowTitle:
-          locale === "vi"
-            ? "About Me — Portfolio 2D"
-            : "About Me — 2D Portfolio",
+        label: builtinOv["about"]?.label?.trim() || "About Me",
+        windowTitle: getBuiltinTitle(
+          "about",
+          "About Me",
+          locale === "vi" ? "Portfolio 2D" : "2D Portfolio"
+        ),
         icon: "/images/icons/about.jpg",
         gradient: "from-[#7856c9] to-[#7dd3fc]",
       },
       {
         id: "game-dash",
-        label: "UsagiMon Dash",
-        windowTitle: "UsagiMon Dash — Built-in Mini Game",
+        label: builtinOv["game-dash"]?.label?.trim() || "UsagiMon Dash",
+        windowTitle: getBuiltinTitle("game-dash", "UsagiMon Dash", "Built-in Mini Game"),
         icon: Sparkles,
         gradient: "from-[#a855f7] to-[#ec4899]",
       },
       {
         id: "game-platformer",
-        label: "Platformer 2D",
-        windowTitle: "Basic Platformer — Unity WebGL",
+        label: builtinOv["game-platformer"]?.label?.trim() || "Platformer 2D",
+        windowTitle: getBuiltinTitle("game-platformer", "Basic Platformer", "Unity WebGL"),
         icon: Rocket,
         gradient: "from-[#3b82f6] to-[#06b6d4]",
       },
       {
         id: "game-usagimon",
-        label: "UsagiMon RPG",
-        windowTitle: "UsagiMon RPG — C++ OpenGL",
+        label: builtinOv["game-usagimon"]?.label?.trim() || "UsagiMon RPG",
+        windowTitle: getBuiltinTitle("game-usagimon", "UsagiMon RPG", "C++ OpenGL"),
         icon: Swords,
         gradient: "from-[#f59e0b] to-[#ef4444]",
       },
       {
         id: "game-mikupix",
-        label: "MikuPix Studio",
-        windowTitle: "MikuPix Studio — Web Game",
+        label: builtinOv["game-mikupix"]?.label?.trim() || "MikuPix Studio",
+        windowTitle: getBuiltinTitle("game-mikupix", "MikuPix Studio", "Web Game"),
         icon: Palette,
         gradient: "from-[#14b8a6] to-[#38bdf8]",
       },
@@ -510,11 +519,14 @@ export function IkkunOS({
   }[] = [
       {
         id: "music",
-        label: locale === "vi" ? "Mở Nhạc" : "Music Player",
-        windowTitle:
-          locale === "vi"
-            ? "Music Player — Phát nhạc từ Link"
-            : "Music Player — Link Stream",
+        label:
+          builtinOv["music"]?.label?.trim() ||
+          (locale === "vi" ? "Mở Nhạc" : "Music Player"),
+        windowTitle: getBuiltinTitle(
+          "music",
+          "Music Player",
+          locale === "vi" ? "Phát nhạc từ Link" : "Link Stream"
+        ),
         icon: Music,
         iconImage: rigConfig.appIcons["music"],
         gradient: "from-[#ec4899] to-[#8b5cf6]",
@@ -808,7 +820,7 @@ export function IkkunOS({
                               : "bg-white/5 text-[#94a3b8] hover:text-white"
                               }`}
                           >
-                            UsagiMon Dash (Playable)
+                            {builtinOv["game-dash"]?.label?.trim() || "UsagiMon Dash (Playable)"}
                           </button>
                           <button
                             type="button"
@@ -821,7 +833,7 @@ export function IkkunOS({
                               : "bg-white/5 text-[#94a3b8] hover:text-white"
                               }`}
                           >
-                            Unity: Basic Platformer
+                            {builtinOv["game-platformer"]?.label?.trim() || "Unity: Basic Platformer"}
                           </button>
                           <button
                             type="button"
@@ -834,7 +846,7 @@ export function IkkunOS({
                               : "bg-white/5 text-[#94a3b8] hover:text-white"
                               }`}
                           >
-                            OpenGL: UsagiMon RPG
+                            {builtinOv["game-usagimon"]?.label?.trim() || "OpenGL: UsagiMon RPG"}
                           </button>
                           <button
                             type="button"
@@ -847,7 +859,7 @@ export function IkkunOS({
                               : "bg-white/5 text-[#94a3b8] hover:text-white"
                               }`}
                           >
-                            MikuPix Studio
+                            {builtinOv["game-mikupix"]?.label?.trim() || "MikuPix Studio"}
                           </button>
                           {customGames.map((cg) => (
                             <button
@@ -935,115 +947,263 @@ export function IkkunOS({
                       </form>
                     )}
 
-                    {selectedGameTab === "dash" && (
-                      <PlayableArcadeGame
-                        accentColor={rigConfig.accentColor}
-                        locale={locale}
-                      />
-                    )}
+                    {selectedGameTab === "dash" && (() => {
+                      const dashOv = builtinOv["game-dash"];
+                      const dashPlayUrl = dashOv?.playUrl?.trim();
+                      const dashRepoUrl = dashOv?.repoUrl?.trim();
+                      if (dashPlayUrl) {
+                        return (
+                          <div className="flex-1 flex flex-col gap-2.5 min-h-0">
+                            <div className="flex items-center justify-between shrink-0">
+                              <span className="font-mono text-xs text-[#7dd3fc]">
+                                {dashOv?.label?.trim() || "UsagiMon Dash"} — {dashOv?.engine?.trim() || "Mini Game"}
+                              </span>
+                              <div className="flex gap-2">
+                                <a
+                                  href={dashPlayUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 rounded-lg bg-[#7856c9] px-3 py-1.5 font-mono text-xs text-white"
+                                >
+                                  <ExternalLink className="h-3.5 w-3.5" />
+                                  New Tab
+                                </a>
+                                {dashRepoUrl && (
+                                  <a
+                                    href={dashRepoUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="rounded-lg bg-white/10 px-3 py-1.5 font-mono text-xs text-[#d8c9ff]"
+                                  >
+                                    GitHub
+                                  </a>
+                                )}
+                              </div>
+                            </div>
+                            <iframe
+                              src={dashPlayUrl}
+                              title={dashOv?.label?.trim() || "UsagiMon Dash"}
+                              loading="lazy"
+                              allow="fullscreen; autoplay; gamepad"
+                              className="w-full flex-1 min-h-[460px] rounded-xl border border-[#a78bfa]/30 bg-black"
+                            />
+                          </div>
+                        );
+                      }
+                      return (
+                        <PlayableArcadeGame
+                          accentColor={rigConfig.accentColor}
+                          locale={locale}
+                        />
+                      );
+                    })()}
 
-                    {selectedGameTab === "platformer" && (
-                      <div className="flex-1 flex flex-col gap-2.5 min-h-0">
-                        <div className="flex items-center justify-between shrink-0">
-                          <div>
-                            <h3 className="font-bold text-base text-white">
-                              Basic Platformer — Unity WebGL Build
+                    {selectedGameTab === "platformer" && (() => {
+                      const platOv = builtinOv["game-platformer"];
+                      const platTitle = platOv?.label?.trim() || "Basic Platformer";
+                      const platEngine = platOv?.engine?.trim() || "Unity WebGL Build";
+                      const platPlayUrl =
+                        platOv?.playUrl !== undefined
+                          ? platOv.playUrl.trim()
+                          : "https://gamebeta2d.netlify.app";
+                      const platRepoUrl =
+                        platOv?.repoUrl !== undefined
+                          ? platOv.repoUrl.trim()
+                          : "https://github.com/minquan-kun/2d_platformer";
+                      return (
+                        <div className="flex-1 flex flex-col gap-2.5 min-h-0">
+                          <div className="flex items-center justify-between shrink-0">
+                            <div>
+                              <h3 className="font-bold text-base text-white">
+                                {platTitle} — {platEngine}
+                              </h3>
+                              {platRepoUrl && (
+                                <p className="text-xs text-[#94a3b8] truncate">
+                                  Repo: {platRepoUrl.replace(/^https?:\/\/github\.com\//i, "")}
+                                </p>
+                              )}
+                            </div>
+                            <div className="flex gap-2">
+                              {platPlayUrl && (
+                                <a
+                                  href={platPlayUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 rounded-lg bg-[#7856c9] px-3 py-1.5 font-mono text-xs text-white"
+                                >
+                                  <ExternalLink className="h-3.5 w-3.5" />
+                                  New Tab
+                                </a>
+                              )}
+                              {platRepoUrl && (
+                                <a
+                                  href={platRepoUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="rounded-lg bg-white/10 px-3 py-1.5 font-mono text-xs text-[#d8c9ff]"
+                                >
+                                  GitHub
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                          {platPlayUrl && (
+                            <iframe
+                              src={platPlayUrl}
+                              title={platTitle}
+                              loading="lazy"
+                              allow="fullscreen; autoplay; gamepad"
+                              className="w-full flex-1 min-h-[460px] rounded-xl border border-[#a78bfa]/30 bg-black"
+                            />
+                          )}
+                        </div>
+                      );
+                    })()}
+
+                    {selectedGameTab === "usagimon" && (() => {
+                      const usaOv = builtinOv["game-usagimon"];
+                      const usaTitle = usaOv?.label?.trim() || "UsagiMon RPG";
+                      const usaEngine = usaOv?.engine?.trim() || "Python · OpenGL · Desktop RPG";
+                      const usaPlayUrl = usaOv?.playUrl?.trim() || "";
+                      const usaRepoUrl =
+                        usaOv?.repoUrl !== undefined
+                          ? usaOv.repoUrl.trim()
+                          : GAME_PROTOTYPES[1].githubUrl;
+                      if (usaPlayUrl) {
+                        return (
+                          <div className="flex-1 flex flex-col gap-2.5 min-h-0">
+                            <div className="flex items-center justify-between shrink-0">
+                              <span className="font-mono text-xs text-[#7dd3fc]">
+                                {usaTitle} — {usaEngine}
+                              </span>
+                              <div className="flex gap-2">
+                                <a
+                                  href={usaPlayUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 rounded-lg bg-[#7856c9] px-3 py-1.5 font-mono text-xs text-white"
+                                >
+                                  <ExternalLink className="h-3.5 w-3.5" />
+                                  New Tab
+                                </a>
+                                {usaRepoUrl && (
+                                  <a
+                                    href={usaRepoUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="rounded-lg bg-white/10 px-3 py-1.5 font-mono text-xs text-[#d8c9ff]"
+                                  >
+                                    GitHub
+                                  </a>
+                                )}
+                              </div>
+                            </div>
+                            <iframe
+                              src={usaPlayUrl}
+                              title={usaTitle}
+                              loading="lazy"
+                              allow="fullscreen; autoplay; gamepad"
+                              className="w-full flex-1 min-h-[460px] rounded-xl border border-[#a78bfa]/30 bg-black"
+                            />
+                          </div>
+                        );
+                      }
+                      return (
+                        <div className={`grid ${mobileMode ? "grid-cols-1" : "grid-cols-12"} gap-5 items-start`}>
+                          <div className={mobileMode ? "" : "col-span-6"}>
+                            <img
+                              src={GAME_PROTOTYPES[1].image}
+                              alt={usaTitle}
+                              className="w-full rounded-xl border border-white/15"
+                            />
+                          </div>
+                          <div className={`${mobileMode ? "" : "col-span-6"} space-y-3`}>
+                            <div className="font-mono text-xs text-[#7dd3fc]">
+                              {usaEngine}
+                            </div>
+                            <h3 className="text-xl font-bold text-white">
+                              {usaTitle}
                             </h3>
-                            <p className="text-xs text-[#94a3b8]">
-                              Repo: minquan-kun/2d_platformer
+                            <p className="text-sm text-[#cbd5e1] leading-relaxed">
+                              {GAME_PROTOTYPES[1].description[locale]}
                             </p>
-                          </div>
-                          <div className="flex gap-2">
-                            <a
-                              href="https://gamebeta2d.netlify.app"
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 rounded-lg bg-[#7856c9] px-3 py-1.5 font-mono text-xs text-white"
-                            >
-                              <ExternalLink className="h-3.5 w-3.5" />
-                              New Tab
-                            </a>
-                            <a
-                              href="https://github.com/minquan-kun/2d_platformer"
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="rounded-lg bg-white/10 px-3 py-1.5 font-mono text-xs text-[#d8c9ff]"
-                            >
-                              GitHub
-                            </a>
+                            <ul className="space-y-1.5 text-xs text-[#94a3b8]">
+                              {GAME_PROTOTYPES[1].mechanics.map((m, i) => (
+                                <li key={i}>▸ {m[locale]}</li>
+                              ))}
+                            </ul>
+                            {usaRepoUrl && (
+                              <a
+                                href={usaRepoUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-2 rounded-lg bg-[#7856c9] px-4 py-2 font-mono text-xs text-white"
+                              >
+                                <ExternalLink className="h-3.5 w-3.5" />
+                                GitHub: {usaRepoUrl.replace(/^https?:\/\/github\.com\//i, "")}
+                              </a>
+                            )}
                           </div>
                         </div>
-                        <iframe
-                          src="https://gamebeta2d.netlify.app"
-                          title="Basic Platformer WebGL"
-                          loading="lazy"
-                          allow="fullscreen; autoplay; gamepad"
-                          className="w-full flex-1 min-h-[460px] rounded-xl border border-[#a78bfa]/30 bg-black"
-                        />
-                      </div>
-                    )}
+                      );
+                    })()}
 
-                    {selectedGameTab === "usagimon" && (
-                      <div className="grid grid-cols-12 gap-5 items-start">
-                        <div className="col-span-6">
-                          <img
-                            src={GAME_PROTOTYPES[1].image}
-                            alt="UsagiMon"
-                            className="w-full rounded-xl border border-white/15"
-                          />
-                        </div>
-                        <div className="col-span-6 space-y-3">
-                          <div className="font-mono text-xs text-[#7dd3fc]">
-                            Python · OpenGL · Desktop RPG
+                    {selectedGameTab === "mikupix" && (() => {
+                      const mikuOv = builtinOv["game-mikupix"];
+                      const mikuTitle =
+                        mikuOv?.label?.trim() || "MikuPix — Interactive Intro Board Creator";
+                      const mikuEngine = mikuOv?.engine?.trim();
+                      const mikuPlayUrl =
+                        mikuOv?.playUrl !== undefined
+                          ? mikuOv.playUrl.trim()
+                          : "https://minquan-kun.github.io/MikuPix/";
+                      const mikuRepoUrl =
+                        mikuOv?.repoUrl !== undefined
+                          ? mikuOv.repoUrl.trim()
+                          : "https://github.com/minquan-kun/MikuPix";
+                      return (
+                        <div className="flex-1 flex flex-col gap-2.5 min-h-0">
+                          <div className="flex items-center justify-between shrink-0">
+                            <span className="font-mono text-xs text-[#7dd3fc]">
+                              {mikuTitle}
+                              {mikuEngine && mikuOv?.label ? ` — ${mikuEngine}` : ""}
+                            </span>
+                            <div className="flex gap-2">
+                              {mikuPlayUrl && (
+                                <a
+                                  href={mikuPlayUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 rounded-lg bg-[#7856c9] px-3 py-1.5 font-mono text-xs text-white"
+                                >
+                                  <ExternalLink className="h-3.5 w-3.5" />
+                                  New Tab
+                                </a>
+                              )}
+                              {mikuRepoUrl && (
+                                <a
+                                  href={mikuRepoUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="rounded-lg bg-white/10 px-3 py-1.5 font-mono text-xs text-[#d8c9ff]"
+                                >
+                                  GitHub
+                                </a>
+                              )}
+                            </div>
                           </div>
-                          <h3 className="text-xl font-bold text-white">
-                            UsagiMon RPG
-                          </h3>
-                          <p className="text-sm text-[#cbd5e1] leading-relaxed">
-                            {GAME_PROTOTYPES[1].description[locale]}
-                          </p>
-                          <ul className="space-y-1.5 text-xs text-[#94a3b8]">
-                            {GAME_PROTOTYPES[1].mechanics.map((m, i) => (
-                              <li key={i}>▸ {m[locale]}</li>
-                            ))}
-                          </ul>
-                          <a
-                            href={GAME_PROTOTYPES[1].githubUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-2 rounded-lg bg-[#7856c9] px-4 py-2 font-mono text-xs text-white"
-                          >
-                            <ExternalLink className="h-3.5 w-3.5" />
-                            GitHub: MinQuan-kun/GamebyOpenGL
-                          </a>
+                          {mikuPlayUrl && (
+                            <iframe
+                              src={mikuPlayUrl}
+                              title={mikuTitle}
+                              loading="lazy"
+                              allow="fullscreen; autoplay; gamepad"
+                              className="w-full flex-1 min-h-[460px] rounded-xl border border-[#a78bfa]/30 bg-white"
+                            />
+                          )}
                         </div>
-                      </div>
-                    )}
-
-                    {selectedGameTab === "mikupix" && (
-                      <div className="flex-1 flex flex-col gap-2.5 min-h-0">
-                        <div className="flex items-center justify-between shrink-0">
-                          <span className="font-mono text-xs text-[#7dd3fc]">
-                            MikuPix — Interactive Intro Board Creator
-                          </span>
-                          <a
-                            href="https://github.com/minquan-kun/MikuPix"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="rounded-lg bg-white/10 px-3 py-1.5 font-mono text-xs text-[#d8c9ff]"
-                          >
-                            GitHub
-                          </a>
-                        </div>
-                        <iframe
-                          src="https://minquan-kun.github.io/MikuPix/"
-                          title="MikuPix"
-                          loading="lazy"
-                          allow="fullscreen; autoplay; gamepad"
-                          className="w-full flex-1 min-h-[460px] rounded-xl border border-[#a78bfa]/30 bg-white"
-                        />
-                      </div>
-                    )}
+                      );
+                    })()}
 
                     {activeCustomGame && (
                       <div className="flex-1 flex flex-col gap-2.5 min-h-0">
@@ -1192,42 +1352,60 @@ export function IkkunOS({
               })()}
 
               {/* 3. ABOUT ME — EMBEDDED 2D PORTFOLIO WINDOW */}
-              {activeApp === "about" && (
-                <div className="flex-1 flex flex-col gap-2.5 h-full">
-                  <div className="flex items-center justify-between gap-2 rounded-lg bg-[#15182d] border border-white/10 px-3 py-1.5 shrink-0">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <button
-                        type="button"
-                        onClick={() => setAboutReloadKey((k) => k + 1)}
-                        title={locale === "vi" ? "Tải lại" : "Reload"}
-                        className="h-6 w-6 rounded hover:bg-white/10 flex items-center justify-center text-[#94a3b8] hover:text-white cursor-pointer"
-                      >
-                        <RotateCw className="h-3.5 w-3.5" />
-                      </button>
-                      <span className="font-mono text-xs text-[#7dd3fc] truncate">
-                        https://minquan-kun.github.io/Portfolio/
-                      </span>
+              {activeApp === "about" && (() => {
+                const aboutOv = builtinOv["about"];
+                const aboutUrl =
+                  aboutOv?.playUrl?.trim() || "https://minquan-kun.github.io/Portfolio/";
+                const aboutRepoUrl = aboutOv?.repoUrl?.trim();
+                return (
+                  <div className="flex-1 flex flex-col gap-2.5 h-full">
+                    <div className="flex items-center justify-between gap-2 rounded-lg bg-[#15182d] border border-white/10 px-3 py-1.5 shrink-0">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <button
+                          type="button"
+                          onClick={() => setAboutReloadKey((k) => k + 1)}
+                          title={locale === "vi" ? "Tải lại" : "Reload"}
+                          className="h-6 w-6 rounded hover:bg-white/10 flex items-center justify-center text-[#94a3b8] hover:text-white cursor-pointer"
+                        >
+                          <RotateCw className="h-3.5 w-3.5" />
+                        </button>
+                        <span className="font-mono text-xs text-[#7dd3fc] truncate">
+                          {aboutUrl}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {aboutRepoUrl && (
+                          <a
+                            href={aboutRepoUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="rounded-md bg-white/10 px-2.5 py-1 font-mono text-[11px] text-[#d8c9ff]"
+                          >
+                            GitHub
+                          </a>
+                        )}
+                        <a
+                          href={aboutUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-md bg-[#7856c9] hover:bg-[#8b6be0] px-2.5 py-1 font-mono text-[11px] text-white"
+                        >
+                          <ExternalLink className="h-3 w-3" />
+                          <span>
+                            {locale === "vi" ? "Mở tab mới" : "Open Full Tab"}
+                          </span>
+                        </a>
+                      </div>
                     </div>
-                    <a
-                      href="https://minquan-kun.github.io/Portfolio/"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-md bg-[#7856c9] hover:bg-[#8b6be0] px-2.5 py-1 font-mono text-[11px] text-white shrink-0"
-                    >
-                      <ExternalLink className="h-3 w-3" />
-                      <span>
-                        {locale === "vi" ? "Mở tab mới" : "Open Full Tab"}
-                      </span>
-                    </a>
+                    <iframe
+                      key={aboutReloadKey}
+                      src={aboutUrl}
+                      title={aboutOv?.label?.trim() || "Ikkun 2D Portfolio"}
+                      className="w-full flex-1 min-h-0 rounded-lg border border-white/15 bg-[#080910]"
+                    />
                   </div>
-                  <iframe
-                    key={aboutReloadKey}
-                    src="https://minquan-kun.github.io/Portfolio/"
-                    title="Ikkun 2D Portfolio"
-                    className="w-full flex-1 min-h-0 rounded-lg border border-white/15 bg-[#080910]"
-                  />
-                </div>
-              )}
+                );
+              })()}
 
               {/* 4. LAPTOP MUSIC PLAYER */}
               {activeApp === "music" && (() => {

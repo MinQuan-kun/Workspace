@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { ArrowDown, ArrowUp, Check, ImagePlus, Music, Pencil, Plus, Save, Trash2, X } from "lucide-react";
+import { useRef, useState, type FormEvent } from "react";
+import { ArrowDown, ArrowUp, Check, ImagePlus, Music, Pencil, Plus, RotateCcw, Save, Trash2, X } from "lucide-react";
 import {
   type CustomAppConfig,
   type MusicTrackConfig,
@@ -9,13 +9,57 @@ import {
   type WorkspaceConfig,
 } from "@/components/three/rigConfig";
 
-const BUILTIN_APPS: { id: string; label: string }[] = [
-  { id: "about", label: "About Me" },
-  { id: "game-dash", label: "UsagiMon Dash" },
-  { id: "game-platformer", label: "Platformer 2D" },
-  { id: "game-usagimon", label: "UsagiMon RPG" },
-  { id: "game-mikupix", label: "MikuPix Studio" },
-  { id: "music", label: "Music Player (Laptop)" },
+interface BuiltinAppMeta {
+  id: string;
+  label: string;
+  engine: string;
+  playUrl: string;
+  repoUrl: string;
+}
+
+const BUILTIN_APPS: BuiltinAppMeta[] = [
+  {
+    id: "about",
+    label: "About Me",
+    engine: "2D Portfolio",
+    playUrl: "https://minquan-kun.github.io/Portfolio/",
+    repoUrl: "",
+  },
+  {
+    id: "game-dash",
+    label: "UsagiMon Dash",
+    engine: "Built-in Mini Game",
+    playUrl: "",
+    repoUrl: "",
+  },
+  {
+    id: "game-platformer",
+    label: "Platformer 2D",
+    engine: "Unity WebGL",
+    playUrl: "https://gamebeta2d.netlify.app",
+    repoUrl: "https://github.com/minquan-kun/2d_platformer",
+  },
+  {
+    id: "game-usagimon",
+    label: "UsagiMon RPG",
+    engine: "Python · OpenGL · Desktop RPG",
+    playUrl: "",
+    repoUrl: "https://github.com/MinQuan-kun/GamebyOpenGL",
+  },
+  {
+    id: "game-mikupix",
+    label: "MikuPix Studio",
+    engine: "Web Game",
+    playUrl: "https://minquan-kun.github.io/MikuPix/",
+    repoUrl: "https://github.com/minquan-kun/MikuPix",
+  },
+  {
+    id: "music",
+    label: "Music Player (Laptop)",
+    engine: "Link Stream",
+    playUrl: "",
+    repoUrl: "",
+  },
 ];
 
 interface DevStudioDrawerProps {
@@ -40,6 +84,7 @@ export function DevStudioDrawer({
   const [newRepoUrl, setNewRepoUrl] = useState("");
   const [newIconPath, setNewIconPath] = useState("");
   const [editingAppId, setEditingAppId] = useState<string | null>(null);
+  const appFormRef = useRef<HTMLFormElement | null>(null);
   const [newTrackTitle, setNewTrackTitle] = useState("");
   const [newTrackCover, setNewTrackCover] = useState("");
   const [newTrackSrc, setNewTrackSrc] = useState("");
@@ -90,6 +135,7 @@ export function DevStudioDrawer({
       musicPlaylist: rigConfig.musicPlaylist ?? [],
       hiddenApps: rigConfig.hiddenApps,
       appIcons: rigConfig.appIcons,
+      builtinApps: rigConfig.builtinApps ?? {},
       customApps: rigConfig.customApps,
     };
     try {
@@ -159,6 +205,22 @@ export function DevStudioDrawer({
     setNewPlayUrl(app.playUrl ?? "");
     setNewRepoUrl(app.repoUrl ?? "");
     setNewIconPath(app.icon ?? "");
+    setTimeout(() => {
+      appFormRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }, 40);
+  };
+
+  const startEditBuiltinApp = (app: BuiltinAppMeta) => {
+    const ov = rigConfig.builtinApps?.[app.id];
+    setEditingAppId(app.id);
+    setNewLabel(ov?.label ?? app.label);
+    setNewEngine(ov?.engine ?? app.engine);
+    setNewPlayUrl(ov?.playUrl ?? app.playUrl);
+    setNewRepoUrl(ov?.repoUrl ?? app.repoUrl);
+    setNewIconPath(rigConfig.appIcons[app.id] ?? "");
+    setTimeout(() => {
+      appFormRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }, 40);
   };
 
   const handleSubmitCustomApp = (e: React.FormEvent) => {
@@ -167,21 +229,40 @@ export function DevStudioDrawer({
     const label = newLabel.trim();
     const engine = newEngine.trim() || "Web App";
     if (editingAppId) {
-      onUpdateRig({
-        customApps: rigConfig.customApps.map((app) =>
-          app.id === editingAppId
-            ? {
-                ...app,
-                label,
-                windowTitle: `${label} — ${newEngine.trim() || "App"}`,
-                engine,
-                icon: newIconPath.trim() || "",
-                playUrl: newPlayUrl.trim() || undefined,
-                repoUrl: newRepoUrl.trim() || "",
-              }
-            : app
-        ),
-      });
+      const isBuiltin = BUILTIN_APPS.some((b) => b.id === editingAppId);
+      if (isBuiltin) {
+        const nextIcons = newIconPath.trim()
+          ? { ...rigConfig.appIcons, [editingAppId]: newIconPath.trim() }
+          : rigConfig.appIcons;
+        onUpdateRig({
+          appIcons: nextIcons,
+          builtinApps: {
+            ...(rigConfig.builtinApps ?? {}),
+            [editingAppId]: {
+              label,
+              engine,
+              playUrl: newPlayUrl.trim(),
+              repoUrl: newRepoUrl.trim(),
+            },
+          },
+        });
+      } else {
+        onUpdateRig({
+          customApps: rigConfig.customApps.map((app) =>
+            app.id === editingAppId
+              ? {
+                  ...app,
+                  label,
+                  windowTitle: `${label} — ${newEngine.trim() || "App"}`,
+                  engine,
+                  icon: newIconPath.trim() || "",
+                  playUrl: newPlayUrl.trim() || undefined,
+                  repoUrl: newRepoUrl.trim() || "",
+                }
+              : app
+          ),
+        });
+      }
     } else {
       const nextApp: CustomAppConfig = {
         id: `app-${Date.now()}`,
@@ -430,18 +511,22 @@ export function DevStudioDrawer({
         <div className="space-y-1.5">
           {BUILTIN_APPS.map((app) => {
             const visible = !rigConfig.hiddenApps.includes(app.id);
+            const ov = rigConfig.builtinApps?.[app.id];
+            const displayLabel = ov?.label || app.label;
             return (
               <div
                 key={app.id}
-                className="flex items-center justify-between gap-2 rounded-lg bg-void/60 px-2.5 py-1.5 border border-white/10"
+                className={`flex items-center justify-between gap-2 rounded-lg bg-void/60 px-2.5 py-1.5 border ${
+                  editingAppId === app.id ? "border-spectral" : "border-white/10"
+                }`}
               >
                 <button
                   type="button"
                   onClick={() => toggleAppVisibility(app.id)}
-                  className="flex items-center gap-2 text-xs text-left cursor-pointer"
+                  className="flex items-center gap-2 text-xs text-left cursor-pointer min-w-0"
                 >
                   <span
-                    className={`h-4 w-4 rounded flex items-center justify-center border ${
+                    className={`h-4 w-4 shrink-0 rounded flex items-center justify-center border ${
                       visible
                         ? "bg-resonance border-lavender text-white"
                         : "border-white/25"
@@ -449,28 +534,38 @@ export function DevStudioDrawer({
                   >
                     {visible && <Check className="h-3 w-3" />}
                   </span>
-                  <span className={visible ? "text-white" : "text-muted"}>
-                    {app.label}
+                  <span className={`truncate ${visible ? "text-white" : "text-muted"}`}>
+                    {displayLabel}
                   </span>
                 </button>
-                <label className="font-mono text-[10px] text-spectral hover:underline cursor-pointer">
-                  {rigConfig.appIcons[app.id] ? "Đổi icon" : "+ Icon"}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) {
-                        void uploadToProject(f, "icons", (p) =>
-                          onUpdateRig({
-                            appIcons: { ...rigConfig.appIcons, [app.id]: p },
-                          })
-                        );
-                      }
-                    }}
-                  />
-                </label>
+                <div className="flex items-center gap-2 shrink-0">
+                  <label className="font-mono text-[10px] text-spectral hover:underline cursor-pointer">
+                    {rigConfig.appIcons[app.id] ? "Đổi icon" : "+ Icon"}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) {
+                          void uploadToProject(f, "icons", (p) =>
+                            onUpdateRig({
+                              appIcons: { ...rigConfig.appIcons, [app.id]: p },
+                            })
+                          );
+                        }
+                      }}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => startEditBuiltinApp(app)}
+                    title={locale === "vi" ? "Chỉnh sửa ứng dụng mẫu" : "Edit built-in app"}
+                    className="text-spectral hover:text-white cursor-pointer"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
             );
           })}
@@ -697,6 +792,7 @@ export function DevStudioDrawer({
 
       {/* Add / Edit App Form */}
       <form
+        ref={appFormRef}
         onSubmit={handleSubmitCustomApp}
         className="space-y-2 rounded-xl bg-void/60 p-3 border border-white/10"
       >
@@ -711,13 +807,32 @@ export function DevStudioDrawer({
                 : "+ Add New App"}
           </div>
           {editingAppId && (
-            <button
-              type="button"
-              onClick={resetAppForm}
-              className="font-mono text-[10px] text-muted hover:text-white cursor-pointer"
-            >
-              {locale === "vi" ? "Hủy" : "Cancel"}
-            </button>
+            <div className="flex items-center gap-2">
+              {BUILTIN_APPS.some((b) => b.id === editingAppId) &&
+                rigConfig.builtinApps?.[editingAppId] && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = { ...(rigConfig.builtinApps ?? {}) };
+                      delete next[editingAppId];
+                      onUpdateRig({ builtinApps: next });
+                      resetAppForm();
+                    }}
+                    title={locale === "vi" ? "Khôi phục mặc định" : "Reset to default"}
+                    className="inline-flex items-center gap-1 font-mono text-[10px] text-amber-300 hover:text-amber-200 cursor-pointer"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    <span>{locale === "vi" ? "Mặc định" : "Default"}</span>
+                  </button>
+                )}
+              <button
+                type="button"
+                onClick={resetAppForm}
+                className="font-mono text-[10px] text-muted hover:text-white cursor-pointer"
+              >
+                {locale === "vi" ? "Hủy" : "Cancel"}
+              </button>
+            </div>
           )}
         </div>
         <input

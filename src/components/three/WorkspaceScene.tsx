@@ -1089,18 +1089,11 @@ export function WorkspaceScene() {
     scene.add(windowMoonLight);
     scene.add(windowMoonLight.target);
 
-    // Exterior Sky Plane visible ONLY from inside looking out the transparent window
+    // Exterior sky uses the seamless 360° outerBgRef gradient (no floating black plane outside the 3-sided room)
     const windowSkyMat = new THREE.MeshBasicMaterial({
       color: "#7dd3fc",
       side: THREE.FrontSide,
     });
-    const windowSkyPlane = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.4, 1.9),
-      windowSkyMat
-    );
-    windowSkyPlane.position.set(-3.24, 2.25, 0.92);
-    windowSkyPlane.rotation.y = Math.PI / 2;
-    scene.add(windowSkyPlane);
 
     // Morning / Afternoon Volumetric 3D Light Shaft (soft Fresnel edge fade from every angle)
     const sunFloorTex = createWindowFloorLightTexture();
@@ -3249,49 +3242,139 @@ export function WorkspaceScene() {
     newYearGroup.visible = Boolean(rigConfigRef.current.newYearEvent);
     scene.add(newYearGroup);
 
-    // 1. Festive "HAPPY NEW YEAR 2027" Back-Wall Banner
+    // 1. Festive "HAPPY NEW YEAR 2027" + Live Countdown Back-Wall Board
+    const nyTargetMs = Date.parse("2027-01-01T00:00:00+07:00");
     const nyBannerCanvas = document.createElement("canvas");
-    nyBannerCanvas.width = 768;
-    nyBannerCanvas.height = 160;
+    nyBannerCanvas.width = 1024;
+    nyBannerCanvas.height = 256;
     const nyCtx = nyBannerCanvas.getContext("2d");
-    if (nyCtx) {
-      const grad = nyCtx.createLinearGradient(0, 0, 768, 160);
-      grad.addColorStop(0, "#450a0a");
-      grad.addColorStop(0.5, "#7f1d1d");
-      grad.addColorStop(1, "#450a0a");
-      nyCtx.fillStyle = grad;
-      nyCtx.fillRect(0, 0, 768, 160);
-      nyCtx.strokeStyle = "#facc15";
-      nyCtx.lineWidth = 6;
-      nyCtx.strokeRect(10, 10, 748, 140);
-      nyCtx.strokeStyle = "rgba(253, 224, 71, 0.45)";
-      nyCtx.lineWidth = 2;
-      nyCtx.strokeRect(20, 20, 728, 120);
-      nyCtx.fillStyle = "#fef08a";
-      nyCtx.font = "bold 46px Georgia, serif";
-      nyCtx.textAlign = "center";
-      nyCtx.textBaseline = "middle";
-      nyCtx.shadowColor = "rgba(250, 204, 21, 0.65)";
-      nyCtx.shadowBlur = 14;
-      nyCtx.fillText("✦ HAPPY NEW YEAR 2027 ✦", 384, 82);
-    }
     const nyBannerTex = new THREE.CanvasTexture(nyBannerCanvas);
     nyBannerTex.colorSpace = THREE.SRGBColorSpace;
+    nyBannerTex.generateMipmaps = false;
+    nyBannerTex.minFilter = THREE.LinearFilter;
+    nyBannerTex.magFilter = THREE.LinearFilter;
+    nyBannerTex.anisotropy = maxAniso;
+
+    const drawNewYearBanner = (now: Date) => {
+      if (!nyCtx) return;
+      const W = 1024;
+      const H = 256;
+      const grad = nyCtx.createLinearGradient(0, 0, W, H);
+      grad.addColorStop(0, "#3b0712");
+      grad.addColorStop(0.5, "#7f1d1d");
+      grad.addColorStop(1, "#3b0712");
+      nyCtx.fillStyle = grad;
+      nyCtx.fillRect(0, 0, W, H);
+
+      // Outer & inner gold foil borders
+      nyCtx.strokeStyle = "#facc15";
+      nyCtx.lineWidth = 7;
+      nyCtx.strokeRect(10, 10, W - 20, H - 20);
+      nyCtx.strokeStyle = "rgba(253, 224, 71, 0.45)";
+      nyCtx.lineWidth = 2;
+      nyCtx.strokeRect(22, 22, W - 44, H - 44);
+
+      // Headline
+      nyCtx.save();
+      nyCtx.fillStyle = "#fef08a";
+      nyCtx.font = "bold 42px Georgia, serif";
+      nyCtx.textAlign = "center";
+      nyCtx.textBaseline = "middle";
+      nyCtx.shadowColor = "rgba(250, 204, 21, 0.7)";
+      nyCtx.shadowBlur = 14;
+      nyCtx.fillText("✦ HAPPY NEW YEAR 2027 ✦", W / 2, 64);
+      nyCtx.restore();
+
+      const diffSec = Math.max(0, Math.floor((nyTargetMs - now.getTime()) / 1000));
+      if (diffSec <= 0) {
+        nyCtx.save();
+        nyCtx.fillStyle = "#fde047";
+        nyCtx.font = "bold 48px Georgia, serif";
+        nyCtx.textAlign = "center";
+        nyCtx.textBaseline = "middle";
+        nyCtx.shadowColor = "rgba(250, 204, 21, 0.85)";
+        nyCtx.shadowBlur = 18;
+        nyCtx.fillText(
+          locale === "vi"
+            ? "★ CHÚC MỪNG NĂM MỚI 2027 ★"
+            : "★ WELCOME 2027 — HAPPY NEW YEAR ★",
+          W / 2,
+          168
+        );
+        nyCtx.restore();
+      } else {
+        const days = Math.floor(diffSec / 86400);
+        const hrs = Math.floor((diffSec % 86400) / 3600);
+        const mins = Math.floor((diffSec % 3600) / 60);
+        const secs = diffSec % 60;
+        const units =
+          locale === "vi"
+            ? [
+                { val: String(days).padStart(2, "0"), lbl: "NGÀY" },
+                { val: String(hrs).padStart(2, "0"), lbl: "GIỜ" },
+                { val: String(mins).padStart(2, "0"), lbl: "PHÚT" },
+                { val: String(secs).padStart(2, "0"), lbl: "GIÂY" },
+              ]
+            : [
+                { val: String(days).padStart(2, "0"), lbl: "DAYS" },
+                { val: String(hrs).padStart(2, "0"), lbl: "HRS" },
+                { val: String(mins).padStart(2, "0"), lbl: "MIN" },
+                { val: String(secs).padStart(2, "0"), lbl: "SEC" },
+              ];
+
+        const boxW = 156;
+        const boxH = 114;
+        const gap = 34;
+        const totalW = units.length * boxW + (units.length - 1) * gap;
+        const startX = (W - totalW) / 2;
+        const boxY = 108;
+
+        units.forEach((u, idx) => {
+          const bx = startX + idx * (boxW + gap);
+          nyCtx.fillStyle = "rgba(24, 4, 10, 0.78)";
+          nyCtx.fillRect(bx, boxY, boxW, boxH);
+          nyCtx.strokeStyle = "rgba(250, 204, 21, 0.78)";
+          nyCtx.lineWidth = 2.5;
+          nyCtx.strokeRect(bx, boxY, boxW, boxH);
+
+          nyCtx.save();
+          nyCtx.fillStyle = "#ffffff";
+          nyCtx.font = "bold 54px monospace";
+          nyCtx.textAlign = "center";
+          nyCtx.textBaseline = "middle";
+          nyCtx.shadowColor = "rgba(253, 224, 71, 0.65)";
+          nyCtx.shadowBlur = 10;
+          nyCtx.fillText(u.val, bx + boxW / 2, boxY + 46);
+          nyCtx.restore();
+
+          nyCtx.fillStyle = "#fde047";
+          nyCtx.font = "bold 18px sans-serif";
+          nyCtx.textAlign = "center";
+          nyCtx.textBaseline = "middle";
+          nyCtx.fillText(u.lbl, bx + boxW / 2, boxY + 94);
+
+          if (idx < units.length - 1) {
+            nyCtx.fillStyle = "#facc15";
+            nyCtx.font = "bold 42px monospace";
+            nyCtx.textAlign = "center";
+            nyCtx.textBaseline = "middle";
+            nyCtx.fillText(":", bx + boxW + gap / 2, boxY + 46);
+          }
+        });
+      }
+      nyBannerTex.needsUpdate = true;
+    };
+    drawNewYearBanner(new Date());
+
     const nyBanner = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.85, 0.38),
+      new THREE.PlaneGeometry(2.02, 0.505),
       new THREE.MeshBasicMaterial({ map: nyBannerTex })
     );
-    nyBanner.position.set(0.02, 3.12, -1.425);
+    nyBanner.position.set(0.02, 3.10, -1.425);
     newYearGroup.add(nyBanner);
 
     // 2. Real 3D Red Lanterns (newyear-lantern.glb) with Back-Wall Mounting Brackets
     const nyLanterns: { group: THREE.Group; phase: number }[] = [];
-    const lanternRedMat = new THREE.MeshStandardMaterial({
-      color: "#dc2626",
-      emissive: "#991b1b",
-      emissiveIntensity: 0.24,
-      roughness: 0.45,
-    });
     const lanternGoldMat = new THREE.MeshStandardMaterial({
       color: "#facc15",
       emissive: "#f59e0b",
@@ -3393,30 +3476,205 @@ export function WorkspaceScene() {
       (err) => console.error("Failed to load newyear-lantern model:", err)
     );
 
-    // 3. Lucky Red Envelopes (Bao lì xì) on Right Front Corner of Desk
-    const deskEnvGroup = new THREE.Group();
-    deskEnvGroup.position.set(1.86, DESK_TOP_Y + 0.004, -0.08);
-    newYearGroup.add(deskEnvGroup);
-    [
-      { x: 0, z: 0, ry: -0.35, y: 0 },
-      { x: 0.03, z: 0.02, ry: -0.12, y: 0.006 },
-    ].forEach((ev) => {
-      const env = new THREE.Mesh(
-        new THREE.BoxGeometry(0.09, 0.005, 0.145),
-        lanternRedMat
-      );
-      env.position.set(ev.x, ev.y, ev.z);
-      env.rotation.y = ev.ry;
-      env.castShadow = true;
-      deskEnvGroup.add(env);
-      const seal = new THREE.Mesh(
-        new THREE.BoxGeometry(0.032, 0.006, 0.032),
-        lanternGoldMat
-      );
-      seal.position.set(ev.x, ev.y + 0.001, ev.z);
-      seal.rotation.y = ev.ry;
-      deskEnvGroup.add(seal);
+    // 3. Detailed 3D Lucky Red Envelopes (Bao Lì Xì) Set on Right Front Corner of Desk
+    const makeRedEnvelopeTexture = (symbol: string, footer: string) => {
+      const c = document.createElement("canvas");
+      c.width = 512;
+      c.height = 860;
+      const ctx = c.getContext("2d");
+      if (ctx) {
+        // Silk vermilion-crimson paper gradient
+        const bg = ctx.createRadialGradient(256, 340, 40, 256, 430, 520);
+        bg.addColorStop(0, "#dc2626");
+        bg.addColorStop(0.6, "#b91c1c");
+        bg.addColorStop(1, "#7f1d1d");
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, 512, 860);
+
+        // Subtle golden brocade wave pattern
+        ctx.strokeStyle = "rgba(253, 224, 71, 0.10)";
+        ctx.lineWidth = 2;
+        for (let row = 60; row < 820; row += 68) {
+          for (let col = 32; col < 500; col += 88) {
+            ctx.beginPath();
+            ctx.arc(col + (row % 136 === 0 ? 44 : 0), row, 34, Math.PI * 1.1, Math.PI * 1.9);
+            ctx.stroke();
+          }
+        }
+
+        // Curved golden envelope top flap seam
+        ctx.beginPath();
+        ctx.moveTo(28, 120);
+        ctx.quadraticCurveTo(256, 255, 484, 120);
+        ctx.strokeStyle = "rgba(250, 204, 21, 0.72)";
+        ctx.lineWidth = 5;
+        ctx.stroke();
+
+        // Double gold-foil border with corner key-fret ornaments
+        ctx.strokeStyle = "#facc15";
+        ctx.lineWidth = 8;
+        ctx.strokeRect(26, 26, 460, 808);
+        ctx.strokeStyle = "rgba(254, 240, 138, 0.55)";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(40, 40, 432, 780);
+
+        const corners = [
+          [26, 26, 1, 1],
+          [486, 26, -1, 1],
+          [26, 834, 1, -1],
+          [486, 834, -1, -1],
+        ];
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 4;
+        corners.forEach(([cx, cy, sx, sy]) => {
+          ctx.strokeRect(cx + sx * 14, cy + sy * 14, sx * 36, sy * 36);
+          ctx.strokeRect(cx + sx * 24, cy + sy * 24, sx * 16, sy * 16);
+        });
+
+        // Central embossed gold medallion seal
+        const medalY = 395;
+        const mg = ctx.createRadialGradient(244, medalY - 16, 12, 256, medalY, 118);
+        mg.addColorStop(0, "#fef08a");
+        mg.addColorStop(0.55, "#facc15");
+        mg.addColorStop(1, "#b45309");
+        ctx.beginPath();
+        ctx.arc(256, medalY, 112, 0, Math.PI * 2);
+        ctx.fillStyle = mg;
+        ctx.fill();
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = "#fef9c3";
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(256, medalY, 96, 0, Math.PI * 2);
+        ctx.fillStyle = "#881313";
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#facc15";
+        ctx.stroke();
+
+        // Gold calligraphy inside medallion
+        ctx.save();
+        ctx.fillStyle = "#fef08a";
+        ctx.font = symbol.length > 2 ? "bold 56px Georgia, serif" : "bold 88px Georgia, serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.shadowColor = "rgba(250, 204, 21, 0.7)";
+        ctx.shadowBlur = 10;
+        ctx.fillText(symbol, 256, medalY + 4);
+        ctx.restore();
+
+        // Four decorative 5-petal golden blossoms
+        const drawBlossom = (bx: number, by: number, r: number) => {
+          ctx.fillStyle = "#fde047";
+          for (let p = 0; p < 5; p++) {
+            const a = (p / 5) * Math.PI * 2 - Math.PI / 2;
+            ctx.beginPath();
+            ctx.arc(bx + Math.cos(a) * r, by + Math.sin(a) * r, r * 0.68, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.beginPath();
+          ctx.arc(bx, by, r * 0.36, 0, Math.PI * 2);
+          ctx.fillStyle = "#b91c1c";
+          ctx.fill();
+        };
+        drawBlossom(104, 210, 15);
+        drawBlossom(408, 210, 15);
+        drawBlossom(104, 620, 15);
+        drawBlossom(408, 620, 15);
+
+        // Footer blessing banner
+        ctx.fillStyle = "#fef08a";
+        ctx.font = "bold 30px Georgia, serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(footer, 256, 725);
+        ctx.font = "bold 22px monospace";
+        ctx.fillStyle = "rgba(254, 240, 138, 0.82)";
+        ctx.fillText("✦ 2027 ✦", 256, 772);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.generateMipmaps = false;
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.anisotropy = maxAniso;
+      return tex;
+    };
+
+    const makeRoundedRectShape = (w: number, h: number, r: number) => {
+      const s = new THREE.Shape();
+      const hw = w / 2;
+      const hh = h / 2;
+      s.moveTo(-hw + r, -hh);
+      s.lineTo(hw - r, -hh);
+      s.quadraticCurveTo(hw, -hh, hw, -hh + r);
+      s.lineTo(hw, hh - r);
+      s.quadraticCurveTo(hw, hh, hw - r, hh);
+      s.lineTo(-hw + r, hh);
+      s.quadraticCurveTo(-hw, hh, -hw, hh - r);
+      s.lineTo(-hw, -hh + r);
+      s.quadraticCurveTo(-hw, -hh, -hw + r, -hh);
+      return s;
+    };
+
+    const envW = 0.088;
+    const envH = 0.148;
+    const envShape = makeRoundedRectShape(envW, envH, 0.006);
+    const envBodyGeo = new THREE.ExtrudeGeometry(envShape, {
+      depth: 0.0024,
+      bevelEnabled: true,
+      bevelThickness: 0.0006,
+      bevelSize: 0.0006,
+      bevelSegments: 2,
+      curveSegments: 8,
     });
+    envBodyGeo.center();
+    const envPaperMat = new THREE.MeshStandardMaterial({
+      color: "#b91c1c",
+      roughness: 0.42,
+      metalness: 0.08,
+    });
+
+    const createRedEnvelopeMesh = (symbol: string, footer: string) => {
+      const grp = new THREE.Group();
+      const body = new THREE.Mesh(envBodyGeo, envPaperMat);
+      body.castShadow = true;
+      body.receiveShadow = true;
+      grp.add(body);
+
+      const faceMat = new THREE.MeshStandardMaterial({
+        map: makeRedEnvelopeTexture(symbol, footer),
+        roughness: 0.34,
+        metalness: 0.16,
+      });
+      const frontFace = new THREE.Mesh(
+        new THREE.PlaneGeometry(envW - 0.002, envH - 0.002),
+        faceMat
+      );
+      frontFace.position.z = 0.0019;
+      grp.add(frontFace);
+      return grp;
+    };
+
+    const deskEnvGroup = new THREE.Group();
+    deskEnvGroup.position.set(1.83, DESK_TOP_Y, -0.09);
+    newYearGroup.add(deskEnvGroup);
+
+    // Two fanned envelopes lying flat on the desk (front face pointing +Y)
+    const flatEnv1 = createRedEnvelopeMesh("LỘC", "TẤN TÀI TẤN LỘC");
+    flatEnv1.rotation.order = "YXZ";
+    flatEnv1.rotation.y = -0.44;
+    flatEnv1.rotation.x = -Math.PI / 2;
+    flatEnv1.position.set(-0.025, 0.002, 0.025);
+    deskEnvGroup.add(flatEnv1);
+
+    const flatEnv2 = createRedEnvelopeMesh("2027", "VẠN SỰ NHƯ Ý");
+    flatEnv2.rotation.order = "YXZ";
+    flatEnv2.rotation.y = -0.14;
+    flatEnv2.rotation.x = -Math.PI / 2;
+    flatEnv2.position.set(0.018, 0.0048, 0.035);
+    deskEnvGroup.add(flatEnv2);
 
     // 5. Golden Sparkle / Confetti Particles inside Room
     const nySparkCount = 90;
@@ -3442,33 +3700,98 @@ export function WorkspaceScene() {
     );
     newYearGroup.add(nySparkPoints);
 
-    // 6. Outside-Window Mini Firework Bursts
-    const fireworkColors = ["#fde047", "#f472b6", "#38bdf8"];
-    const nyFireworks = fireworkColors.map((col, idx) => {
-      const count = 40;
-      const dirs: number[] = [];
+    // 5. Outside-Window 2-Stage Chrysanthemum Fireworks (Rocket Ascent + Double-Ring Burst + Trails)
+    const fwSpriteCanvas = document.createElement("canvas");
+    fwSpriteCanvas.width = 64;
+    fwSpriteCanvas.height = 64;
+    const fwSpriteCtx = fwSpriteCanvas.getContext("2d");
+    if (fwSpriteCtx) {
+      const g = fwSpriteCtx.createRadialGradient(32, 32, 0, 32, 32, 32);
+      g.addColorStop(0, "rgba(255, 255, 255, 1)");
+      g.addColorStop(0.22, "rgba(255, 255, 255, 0.92)");
+      g.addColorStop(0.55, "rgba(255, 255, 255, 0.38)");
+      g.addColorStop(1, "rgba(255, 255, 255, 0)");
+      fwSpriteCtx.fillStyle = g;
+      fwSpriteCtx.fillRect(0, 0, 64, 64);
+    }
+    const fwSpriteTex = new THREE.CanvasTexture(fwSpriteCanvas);
+    fwSpriteTex.colorSpace = THREE.SRGBColorSpace;
+
+    const fwConfigs = [
+      { x: -3.52, burstY: 2.38, z: 0.12, outer: "#fde047", inner: "#fff7ed", speed: 0.34, offset: 0.0 },
+      { x: -3.65, burstY: 2.56, z: 0.52, outer: "#fb7185", inner: "#fde047", speed: 0.31, offset: 0.42 },
+      { x: -3.48, burstY: 2.22, z: 0.92, outer: "#38bdf8", inner: "#e0f2fe", speed: 0.36, offset: 0.78 },
+      { x: -3.60, burstY: 2.50, z: 1.30, outer: "#c084fc", inner: "#fde047", speed: 0.33, offset: 0.21 },
+      { x: -3.55, burstY: 2.30, z: -0.18, outer: "#34d399", inner: "#fef08a", speed: 0.29, offset: 0.61 },
+    ];
+
+    const nyFireworks = fwConfigs.map((fc, fIdx) => {
+      // 72 primary rays * 2 trail segments = 144 glowing particles per shell
+      const rayCount = 72;
+      const trailSteps = 2;
+      const count = rayCount * trailSteps;
+      const dirs = new Float32Array(rayCount * 3);
+      const speeds = new Float32Array(rayCount);
+      const baseColors = new Float32Array(count * 3);
       const arr = new Float32Array(count * 3);
-      for (let i = 0; i < count; i++) {
-        const theta = (i / count) * Math.PI * 2;
-        const phi = ((i % 5) / 5) * Math.PI - Math.PI / 2;
-        dirs.push(
-          Math.cos(phi) * Math.cos(theta),
-          Math.sin(phi),
-          Math.cos(phi) * Math.sin(theta)
-        );
+      const outerCol = new THREE.Color(fc.outer);
+      const innerCol = new THREE.Color(fc.inner);
+
+      for (let r = 0; r < rayCount; r++) {
+        // Fibonacci sphere distribution for natural round chrysanthemum shell
+        const isInner = r % 3 === 0;
+        const u = (r + 0.5) / rayCount;
+        const y = 1 - 2 * u;
+        const rad = Math.sqrt(Math.max(0, 1 - y * y));
+        const theta = r * 2.39996323 + fIdx * 0.7;
+        dirs[r * 3] = Math.cos(theta) * rad * 0.55; // flatter along X so it stays between window & sky plane
+        dirs[r * 3 + 1] = y;
+        dirs[r * 3 + 2] = Math.sin(theta) * rad;
+        speeds[r] = (isInner ? 0.42 : 0.76) * (0.88 + ((r * 17) % 13) * 0.018);
+
+        const c = isInner ? innerCol : outerCol;
+        for (let s = 0; s < trailSteps; s++) {
+          const idx = (r * trailSteps + s) * 3;
+          const dim = s === 0 ? 1.0 : 0.68;
+          baseColors[idx] = c.r * dim;
+          baseColors[idx + 1] = c.g * dim;
+          baseColors[idx + 2] = c.b * dim;
+        }
       }
+
       const geo = new THREE.BufferGeometry();
       geo.setAttribute("position", new THREE.BufferAttribute(arr, 3));
+      geo.setAttribute("color", new THREE.BufferAttribute(baseColors, 3));
       const mat = new THREE.PointsMaterial({
-        color: col,
-        size: 0.11,
+        size: 0.16,
+        map: fwSpriteTex,
+        vertexColors: true,
         transparent: true,
-        opacity: 0.95,
+        opacity: 1,
+        depthWrite: false,
+        blending: THREE.CustomBlending,
+        blendEquation: THREE.AddEquation,
+        blendSrc: THREE.SrcAlphaFactor,
+        blendDst: THREE.OneFactor,
+        blendSrcAlpha: THREE.OneFactor,
+        blendDstAlpha: THREE.OneFactor,
       });
       const pts = new THREE.Points(geo, mat);
-      pts.position.set(-3.85, 2.25 + idx * 0.24, 0.55 + idx * 0.35);
+      pts.position.set(fc.x, fc.burstY, fc.z);
+      pts.frustumCulled = false;
       newYearGroup.add(pts);
-      return { pts, geo, mat, dirs, count, offset: idx * 0.95 };
+      return {
+        pts,
+        geo,
+        mat,
+        dirs,
+        speeds,
+        rayCount,
+        trailSteps,
+        launchDrop: fc.burstY - 1.48,
+        speed: fc.speed,
+        offset: fc.offset,
+      };
     });
 
     const handleResize = () => {
@@ -3750,14 +4073,47 @@ export function WorkspaceScene() {
         nySparkGeo.attributes.position.needsUpdate = true;
 
         nyFireworks.forEach((fw) => {
-          const cycle = ((elapsed * 0.45 + fw.offset) % 1);
-          const radius = cycle * 0.55;
-          fw.mat.opacity = Math.max(0, 1 - cycle * 1.05);
+          const cycle = (elapsed * fw.speed + fw.offset) % 1;
           const pos = fw.geo.attributes.position.array as Float32Array;
-          for (let i = 0; i < fw.count; i++) {
-            pos[i * 3] = fw.dirs[i * 3] * radius;
-            pos[i * 3 + 1] = fw.dirs[i * 3 + 1] * radius - cycle * cycle * 0.12;
-            pos[i * 3 + 2] = fw.dirs[i * 3 + 2] * radius;
+          const launchEnd = 0.22;
+
+          if (cycle < launchEnd) {
+            // Stage 1: Rocket ascending with trailing sparks
+            const lt = cycle / launchEnd;
+            const easeUp = 1 - Math.pow(1 - lt, 1.8);
+            const curY = -fw.launchDrop * (1 - easeUp);
+            fw.mat.opacity = 0.95;
+            fw.mat.size = 0.10;
+            const total = fw.rayCount * fw.trailSteps;
+            for (let i = 0; i < total; i++) {
+              const tailFrac = (i % 12) / 12;
+              const spread = tailFrac * 0.022;
+              pos[i * 3] = Math.sin(i * 3.1 + elapsed * 18) * spread;
+              pos[i * 3 + 1] = curY - tailFrac * 0.22;
+              pos[i * 3 + 2] = Math.cos(i * 2.7 + elapsed * 18) * spread;
+            }
+          } else {
+            // Stage 2: Double-ring chrysanthemum explosion with drag & gravity
+            const bt = (cycle - launchEnd) / (1 - launchEnd);
+            const shimmer = 0.88 + 0.12 * Math.sin(elapsed * 28 + fw.offset * 10);
+            fw.mat.opacity = Math.max(0, Math.pow(1 - bt, 1.35) * shimmer);
+            fw.mat.size = 0.14 * (1 - bt * 0.32);
+
+            for (let r = 0; r < fw.rayCount; r++) {
+              const sp = fw.speeds[r];
+              const dx = fw.dirs[r * 3];
+              const dy = fw.dirs[r * 3 + 1];
+              const dz = fw.dirs[r * 3 + 2];
+              for (let s = 0; s < fw.trailSteps; s++) {
+                const st = Math.max(0, bt - s * 0.045);
+                const dist = (1 - Math.pow(1 - st, 2.5)) * sp;
+                const grav = 0.34 * st * st;
+                const idx = (r * fw.trailSteps + s) * 3;
+                pos[idx] = dx * dist;
+                pos[idx + 1] = dy * dist - grav;
+                pos[idx + 2] = dz * dist;
+              }
+            }
           }
           fw.geo.attributes.position.needsUpdate = true;
         });
@@ -3767,6 +4123,9 @@ export function WorkspaceScene() {
       if (sec !== lastClockUpdate) {
         lastClockUpdate = sec;
         const now = new Date();
+        if (cfg.newYearEvent) {
+          drawNewYearBanner(now);
+        }
 
         if (alarmClockCtx) {
           const hrs24 = now.getHours();
