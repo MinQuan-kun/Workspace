@@ -32,7 +32,7 @@ export default async function ThreeDWorkspacePage({
             <li key={s.name}>{s.name}</li>
           ))}
         </ul>
-        <ul>
+        <ul data-nosnippet="">
           {PROJECTS.map((p) => (
             <li key={p.slug}>
               {p.title}: {p.overview[lang]}
