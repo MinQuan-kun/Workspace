@@ -1,6 +1,7 @@
 {
   "accentColor": "#7856c9",
   "christmasEvent": true,
+  "newYearEvent": false,
   "mainWallpaper": "/images/screen/main_screen.jpg",
   "laptopWallpaper": "/images/screen/laptop_screen.jpg",
   "wallPosterLeft": "/images/hero/pic2.jpg",

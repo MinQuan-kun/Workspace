@@ -82,6 +82,7 @@ export function DevStudioDrawer({
     const payload: WorkspaceConfig = {
       accentColor: rigConfig.accentColor,
       christmasEvent: rigConfig.christmasEvent,
+      newYearEvent: Boolean(rigConfig.newYearEvent),
       mainWallpaper: rigConfig.mainWallpaper,
       laptopWallpaper: rigConfig.laptopWallpaper,
       wallPosterLeft: rigConfig.wallPosterLeft,
@@ -278,6 +279,24 @@ export function DevStudioDrawer({
           }`}
         >
           {rigConfig.christmasEvent ? "ON" : "OFF"}
+        </button>
+      </div>
+
+      {/* Event New Year */}
+      <div className="flex items-center justify-between rounded-xl bg-void/60 px-3 py-2 border border-white/10">
+        <span className="font-mono text-xs text-light">Event: New Year</span>
+        <button
+          type="button"
+          onClick={() =>
+            onUpdateRig({ newYearEvent: !rigConfig.newYearEvent })
+          }
+          className={`px-3 py-1 rounded-lg font-mono text-xs cursor-pointer ${
+            rigConfig.newYearEvent
+              ? "bg-amber-500 text-void font-semibold"
+              : "bg-white/10 text-muted"
+          }`}
+        >
+          {rigConfig.newYearEvent ? "ON" : "OFF"}
         </button>
       </div>
 

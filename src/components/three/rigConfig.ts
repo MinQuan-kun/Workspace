@@ -21,6 +21,7 @@ export interface MusicTrackConfig {
 export interface WorkspaceConfig {
   accentColor: string;
   christmasEvent: boolean;
+  newYearEvent?: boolean;
   mainWallpaper: string;
   laptopWallpaper: string;
   wallPosterLeft: string;

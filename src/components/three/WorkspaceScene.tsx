@@ -481,6 +481,10 @@ export function WorkspaceScene() {
   const timeModeRef = useRef<TimeMode>("auto");
   const isLoadingRef = useRef(true);
   const isMobileViewRef = useRef(false);
+  const mobileJoystickRef = useRef({ x: 0, y: 0 });
+  const joystickBaseRef = useRef<HTMLDivElement | null>(null);
+  const joystickKnobRef = useRef<HTMLDivElement | null>(null);
+  const joystickPointerIdRef = useRef<number | null>(null);
   const lastHoverEnterRef = useRef(0);
   const lastHoverExitRef = useRef(0);
   const hasEnteredMonitorRef = useRef(false);
@@ -586,6 +590,13 @@ export function WorkspaceScene() {
     } else {
       hasEnteredMonitorRef.current = false;
     }
+    if (cameraMode !== "room") {
+      joystickPointerIdRef.current = null;
+      mobileJoystickRef.current = { x: 0, y: 0 };
+      if (joystickKnobRef.current) {
+        joystickKnobRef.current.style.transform = "translate(0px, 0px)";
+      }
+    }
 
     if (webglElRef.current && cssElRef.current) {
       const inScreen = cameraMode === "monitor" || cameraMode === "laptop";
@@ -674,7 +685,7 @@ export function WorkspaceScene() {
     webglRenderer.setClearColor(0x000000, 0);
     webglRenderer.setSize(width, height);
     webglRenderer.setPixelRatio(
-      Math.min(window.devicePixelRatio, isMobile ? 1.0 : 1.15)
+      Math.min(window.devicePixelRatio, isMobile ? 1.0 : 1.5)
     );
     webglRenderer.shadowMap.enabled = true;
     webglRenderer.shadowMap.type = THREE.PCFShadowMap;
@@ -1714,7 +1725,7 @@ export function WorkspaceScene() {
     laptopTiltPivot.rotation.x = 0.24;
     laptopGroup.add(laptopTiltPivot);
 
-    const maxAniso = Math.min(8, webglRenderer.capabilities.getMaxAnisotropy() || 4);
+    const maxAniso = Math.min(16, webglRenderer.capabilities.getMaxAnisotropy() || 8);
     const isGifUrl = (url: string) =>
       url.toLowerCase().split("?")[0].endsWith(".gif") ||
       url.startsWith("data:image/gif");
@@ -3233,6 +3244,233 @@ export function WorkspaceScene() {
     );
     christmasGroup.add(snowPoints);
 
+    // SPECIAL EVENT: NEW YEAR CELEBRATION (toggleable via "Event: New Year")
+    const newYearGroup = new THREE.Group();
+    newYearGroup.visible = Boolean(rigConfigRef.current.newYearEvent);
+    scene.add(newYearGroup);
+
+    // 1. Festive "HAPPY NEW YEAR 2027" Back-Wall Banner
+    const nyBannerCanvas = document.createElement("canvas");
+    nyBannerCanvas.width = 768;
+    nyBannerCanvas.height = 160;
+    const nyCtx = nyBannerCanvas.getContext("2d");
+    if (nyCtx) {
+      const grad = nyCtx.createLinearGradient(0, 0, 768, 160);
+      grad.addColorStop(0, "#450a0a");
+      grad.addColorStop(0.5, "#7f1d1d");
+      grad.addColorStop(1, "#450a0a");
+      nyCtx.fillStyle = grad;
+      nyCtx.fillRect(0, 0, 768, 160);
+      nyCtx.strokeStyle = "#facc15";
+      nyCtx.lineWidth = 6;
+      nyCtx.strokeRect(10, 10, 748, 140);
+      nyCtx.strokeStyle = "rgba(253, 224, 71, 0.45)";
+      nyCtx.lineWidth = 2;
+      nyCtx.strokeRect(20, 20, 728, 120);
+      nyCtx.fillStyle = "#fef08a";
+      nyCtx.font = "bold 46px Georgia, serif";
+      nyCtx.textAlign = "center";
+      nyCtx.textBaseline = "middle";
+      nyCtx.shadowColor = "rgba(250, 204, 21, 0.65)";
+      nyCtx.shadowBlur = 14;
+      nyCtx.fillText("✦ HAPPY NEW YEAR 2027 ✦", 384, 82);
+    }
+    const nyBannerTex = new THREE.CanvasTexture(nyBannerCanvas);
+    nyBannerTex.colorSpace = THREE.SRGBColorSpace;
+    const nyBanner = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.85, 0.38),
+      new THREE.MeshBasicMaterial({ map: nyBannerTex })
+    );
+    nyBanner.position.set(0.02, 3.12, -1.425);
+    newYearGroup.add(nyBanner);
+
+    // 2. Real 3D Red Lanterns (newyear-lantern.glb) with Back-Wall Mounting Brackets
+    const nyLanterns: { group: THREE.Group; phase: number }[] = [];
+    const lanternRedMat = new THREE.MeshStandardMaterial({
+      color: "#dc2626",
+      emissive: "#991b1b",
+      emissiveIntensity: 0.24,
+      roughness: 0.45,
+    });
+    const lanternGoldMat = new THREE.MeshStandardMaterial({
+      color: "#facc15",
+      emissive: "#f59e0b",
+      emissiveIntensity: 0.25,
+      roughness: 0.3,
+      metalness: 0.65,
+    });
+    const bracketWoodMat = new THREE.MeshStandardMaterial({
+      color: "#451a03",
+      roughness: 0.6,
+      metalness: 0.1,
+    });
+
+    const lanternMountConfigs = [
+      { x: -2.05, y: 3.16, zWall: -1.44, armLen: 0.28, phase: 0 },
+      { x: 2.22, y: 3.16, zWall: -1.44, armLen: 0.28, phase: 1.8 },
+    ];
+    const lanternPivots = lanternMountConfigs.map((cfgL) => {
+      // Wall mounting plate (screwed flush to back wall)
+      const wallPlate = new THREE.Mesh(
+        new THREE.BoxGeometry(0.08, 0.18, 0.02),
+        bracketWoodMat
+      );
+      wallPlate.position.set(cfgL.x, cfgL.y - 0.03, cfgL.zWall + 0.01);
+      wallPlate.castShadow = true;
+      newYearGroup.add(wallPlate);
+
+      // Horizontal wooden bracket arm extending from wall
+      const arm = new THREE.Mesh(
+        new THREE.BoxGeometry(0.032, 0.032, cfgL.armLen),
+        bracketWoodMat
+      );
+      arm.position.set(cfgL.x, cfgL.y + 0.02, cfgL.zWall + cfgL.armLen / 2 + 0.01);
+      arm.castShadow = true;
+      newYearGroup.add(arm);
+
+      // Diagonal brace under the arm
+      const brace = new THREE.Mesh(
+        new THREE.BoxGeometry(0.022, 0.022, 0.14),
+        bracketWoodMat
+      );
+      brace.position.set(cfgL.x, cfgL.y - 0.03, cfgL.zWall + 0.065);
+      brace.rotation.x = Math.PI / 4;
+      newYearGroup.add(brace);
+
+      // Brass hook / finial at the tip of the bracket arm
+      const tipZ = cfgL.zWall + cfgL.armLen + 0.01;
+      const hookRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.018, 0.005, 8, 16),
+        lanternGoldMat
+      );
+      hookRing.position.set(cfgL.x, cfgL.y - 0.005, tipZ - 0.015);
+      newYearGroup.add(hookRing);
+
+      // Swaying pivot hanging directly from the brass hook
+      const lPivot = new THREE.Group();
+      lPivot.position.set(cfgL.x, cfgL.y - 0.01, tipZ - 0.015);
+      const cord = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.004, 0.004, 0.16, 6),
+        lanternGoldMat
+      );
+      cord.position.y = -0.08;
+      lPivot.add(cord);
+
+      const lGlow = new THREE.PointLight("#ff6b35", 1.6, 4.2);
+      lGlow.position.set(0, -0.32, 0.06);
+      lPivot.add(lGlow);
+
+      newYearGroup.add(lPivot);
+      nyLanterns.push({ group: lPivot, phase: cfgL.phase });
+      return lPivot;
+    });
+
+    gltfLoader.load(
+      "/models/newyear-lantern.glb",
+      (gltf) => {
+        lanternPivots.forEach((lPivot) => {
+          const model = gltf.scene.clone(true);
+          const box = new THREE.Box3().setFromObject(model);
+          const size = box.getSize(new THREE.Vector3());
+          const scale = 0.42 / (size.y || 1);
+          model.scale.setScalar(scale);
+          model.updateMatrixWorld(true);
+          const sBox = new THREE.Box3().setFromObject(model);
+          const center = sBox.getCenter(new THREE.Vector3());
+          // Hang top of lantern directly at bottom of the 0.16m cord (-0.16)
+          model.position.set(-center.x, -0.15 - sBox.max.y, -center.z);
+          model.traverse((c) => {
+            const m = c as THREE.Mesh;
+            if (m.isMesh) {
+              m.castShadow = true;
+              m.receiveShadow = true;
+            }
+          });
+          lPivot.add(model);
+        });
+      },
+      undefined,
+      (err) => console.error("Failed to load newyear-lantern model:", err)
+    );
+
+    // 3. Lucky Red Envelopes (Bao lì xì) on Right Front Corner of Desk
+    const deskEnvGroup = new THREE.Group();
+    deskEnvGroup.position.set(1.86, DESK_TOP_Y + 0.004, -0.08);
+    newYearGroup.add(deskEnvGroup);
+    [
+      { x: 0, z: 0, ry: -0.35, y: 0 },
+      { x: 0.03, z: 0.02, ry: -0.12, y: 0.006 },
+    ].forEach((ev) => {
+      const env = new THREE.Mesh(
+        new THREE.BoxGeometry(0.09, 0.005, 0.145),
+        lanternRedMat
+      );
+      env.position.set(ev.x, ev.y, ev.z);
+      env.rotation.y = ev.ry;
+      env.castShadow = true;
+      deskEnvGroup.add(env);
+      const seal = new THREE.Mesh(
+        new THREE.BoxGeometry(0.032, 0.006, 0.032),
+        lanternGoldMat
+      );
+      seal.position.set(ev.x, ev.y + 0.001, ev.z);
+      seal.rotation.y = ev.ry;
+      deskEnvGroup.add(seal);
+    });
+
+    // 5. Golden Sparkle / Confetti Particles inside Room
+    const nySparkCount = 90;
+    const nySparkPos = new Float32Array(nySparkCount * 3);
+    for (let i = 0; i < nySparkCount; i++) {
+      nySparkPos[i * 3] = (Math.random() - 0.5) * 6.2;
+      nySparkPos[i * 3 + 1] = Math.random() * 4.0 + 0.3;
+      nySparkPos[i * 3 + 2] = (Math.random() - 0.5) * 4.2 - 0.2;
+    }
+    const nySparkGeo = new THREE.BufferGeometry();
+    nySparkGeo.setAttribute(
+      "position",
+      new THREE.BufferAttribute(nySparkPos, 3)
+    );
+    const nySparkPoints = new THREE.Points(
+      nySparkGeo,
+      new THREE.PointsMaterial({
+        color: "#fde047",
+        size: 0.036,
+        transparent: true,
+        opacity: 0.82,
+      })
+    );
+    newYearGroup.add(nySparkPoints);
+
+    // 6. Outside-Window Mini Firework Bursts
+    const fireworkColors = ["#fde047", "#f472b6", "#38bdf8"];
+    const nyFireworks = fireworkColors.map((col, idx) => {
+      const count = 40;
+      const dirs: number[] = [];
+      const arr = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+        const theta = (i / count) * Math.PI * 2;
+        const phi = ((i % 5) / 5) * Math.PI - Math.PI / 2;
+        dirs.push(
+          Math.cos(phi) * Math.cos(theta),
+          Math.sin(phi),
+          Math.cos(phi) * Math.sin(theta)
+        );
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.BufferAttribute(arr, 3));
+      const mat = new THREE.PointsMaterial({
+        color: col,
+        size: 0.11,
+        transparent: true,
+        opacity: 0.95,
+      });
+      const pts = new THREE.Points(geo, mat);
+      pts.position.set(-3.85, 2.25 + idx * 0.24, 0.55 + idx * 0.35);
+      newYearGroup.add(pts);
+      return { pts, geo, mat, dirs, count, offset: idx * 0.95 };
+    });
+
     const handleResize = () => {
       if (!container) return;
       const w = container.clientWidth;
@@ -3492,6 +3730,39 @@ export function WorkspaceScene() {
         snowGeo.attributes.position.needsUpdate = true;
       }
 
+      if (newYearGroup.visible !== Boolean(cfg.newYearEvent)) {
+        newYearGroup.visible = Boolean(cfg.newYearEvent);
+        webglRenderer.shadowMap.needsUpdate = true;
+      }
+
+      if (cfg.newYearEvent && cameraModeRef.current === "room") {
+        nyLanterns.forEach((l) => {
+          l.group.rotation.z = Math.sin(elapsed * 1.4 + l.phase) * 0.055;
+        });
+        const spArr = nySparkGeo.attributes.position.array as Float32Array;
+        for (let i = 0; i < nySparkCount; i++) {
+          spArr[i * 3 + 1] -= 0.0055;
+          spArr[i * 3] += Math.sin(elapsed * 1.3 + i) * 0.0018;
+          if (spArr[i * 3 + 1] < 0.1) {
+            spArr[i * 3 + 1] = 4.1;
+          }
+        }
+        nySparkGeo.attributes.position.needsUpdate = true;
+
+        nyFireworks.forEach((fw) => {
+          const cycle = ((elapsed * 0.45 + fw.offset) % 1);
+          const radius = cycle * 0.55;
+          fw.mat.opacity = Math.max(0, 1 - cycle * 1.05);
+          const pos = fw.geo.attributes.position.array as Float32Array;
+          for (let i = 0; i < fw.count; i++) {
+            pos[i * 3] = fw.dirs[i * 3] * radius;
+            pos[i * 3 + 1] = fw.dirs[i * 3 + 1] * radius - cycle * cycle * 0.12;
+            pos[i * 3 + 2] = fw.dirs[i * 3 + 2] * radius;
+          }
+          fw.geo.attributes.position.needsUpdate = true;
+        });
+      }
+
       const sec = Math.floor(elapsed);
       if (sec !== lastClockUpdate) {
         lastClockUpdate = sec;
@@ -3568,8 +3839,10 @@ export function WorkspaceScene() {
       } else {
         controls.enabled = !isDraggingCurtain;
 
-        // Smooth WASD / Arrow camera movement in Room Mode
-        if (keysPressed.size > 0) {
+        // Smooth WASD / Arrow / Mobile Joystick camera movement in Room Mode
+        const joy = mobileJoystickRef.current;
+        const hasJoy = Math.abs(joy.x) > 0.05 || Math.abs(joy.y) > 0.05;
+        if (keysPressed.size > 0 || hasJoy) {
           const speed = 0.045;
           camera.getWorldDirection(moveForward);
           moveForward.y = 0;
@@ -3588,6 +3861,10 @@ export function WorkspaceScene() {
           }
           if (keysPressed.has("d") || keysPressed.has("arrowright")) {
             wasdDelta.addScaledVector(moveRight, speed);
+          }
+          if (hasJoy) {
+            wasdDelta.addScaledVector(moveForward, joy.y * speed);
+            wasdDelta.addScaledVector(moveRight, joy.x * speed);
           }
 
           const prevCamX = camera.position.x;
@@ -3645,7 +3922,11 @@ export function WorkspaceScene() {
         activeLaptopWallpaperUrl = nextLaptopWpUrl;
         textureLoader.load(nextLaptopWpUrl, (tex) => {
           tex.colorSpace = THREE.SRGBColorSpace;
+          tex.generateMipmaps = false;
+          tex.minFilter = THREE.LinearFilter;
+          tex.magFilter = THREE.LinearFilter;
           tex.anisotropy = maxAniso;
+          tex.needsUpdate = true;
           laptopWallpaperTex?.dispose();
           laptopWallpaperTex = tex;
           lastLaptopCssMode = null;
@@ -4060,12 +4341,78 @@ export function WorkspaceScene() {
         className="pointer-events-none fixed z-40 hidden md:inline-flex items-center gap-1.5 rounded-full bg-white/15 backdrop-blur-md border border-white/25 px-3 py-1 font-mono text-[11px] font-medium text-white shadow-[0_8px_24px_rgba(0,0,0,0.35)]"
       />
 
+      {/* Mobile Virtual Analog Joystick for 360° Room Navigation */}
+      {isMobileView && cameraMode === "room" && !isLoading && (() => {
+        const updateJoystick = (el: HTMLDivElement, clientX: number, clientY: number) => {
+          const rect = el.getBoundingClientRect();
+          const maxR = 28;
+          let dx = clientX - (rect.left + rect.width / 2);
+          let dy = clientY - (rect.top + rect.height / 2);
+          const dist = Math.hypot(dx, dy);
+          if (dist > maxR) {
+            dx = (dx / dist) * maxR;
+            dy = (dy / dist) * maxR;
+          }
+          if (joystickKnobRef.current) {
+            joystickKnobRef.current.style.transform = `translate(${dx}px, ${dy}px)`;
+          }
+          mobileJoystickRef.current = { x: dx / maxR, y: -dy / maxR };
+        };
+        const resetJoystick = () => {
+          joystickPointerIdRef.current = null;
+          mobileJoystickRef.current = { x: 0, y: 0 };
+          if (joystickKnobRef.current) {
+            joystickKnobRef.current.style.transform = "translate(0px, 0px)";
+          }
+        };
+        return (
+          <div
+            ref={joystickBaseRef}
+            data-workspace-hud="true"
+            role="application"
+            aria-label={locale === "vi" ? "Joystick di chuyển" : "Movement Joystick"}
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              e.currentTarget.setPointerCapture(e.pointerId);
+              joystickPointerIdRef.current = e.pointerId;
+              updateJoystick(e.currentTarget, e.clientX, e.clientY);
+            }}
+            onPointerMove={(e) => {
+              if (joystickPointerIdRef.current !== e.pointerId) return;
+              e.stopPropagation();
+              updateJoystick(e.currentTarget, e.clientX, e.clientY);
+            }}
+            onPointerUp={(e) => {
+              if (joystickPointerIdRef.current !== e.pointerId) return;
+              resetJoystick();
+            }}
+            onPointerCancel={resetJoystick}
+            onLostPointerCapture={resetJoystick}
+            className="fixed bottom-20 left-4 z-30 h-24 w-24 rounded-full glass-panel border border-white/25 shadow-[0_8px_28px_rgba(0,0,0,0.45)] flex items-center justify-center touch-none select-none cursor-grab active:cursor-grabbing"
+          >
+            {/* Subtle inner ring */}
+            <div className="pointer-events-none absolute inset-3 rounded-full border border-white/10" />
+            {/* Draggable thumb knob */}
+            <div
+              ref={joystickKnobRef}
+              className="pointer-events-none h-11 w-11 rounded-full bg-white/25 border border-white/50 shadow-[0_4px_14px_rgba(0,0,0,0.45)] flex items-center justify-center transition-transform duration-75"
+            >
+              <div className="h-2.5 w-2.5 rounded-full bg-spectral/90 shadow" />
+            </div>
+          </div>
+        );
+      })()}
+
       {cameraMode === "room" && !isLoading && (
         <div className="pointer-events-none fixed bottom-5 inset-x-0 z-30 flex justify-center px-4">
           <div className="rounded-full glass-panel px-5 py-2 font-mono text-[11px] tracking-wider text-muted text-center">
-            {locale === "vi"
-              ? "WASD / Kéo để di chuyển · Cuộn để thu phóng · Nhấn màn hình để vào IKKUN.OS · ESC để thoát"
-              : "WASD / Drag to move · Scroll to zoom · Click monitor for IKKUN.OS · ESC to exit"}
+            {isMobileView
+              ? locale === "vi"
+                ? "Kéo để xoay · Kéo joystick để di chuyển · Chạm màn hình"
+                : "Drag to look · Drag joystick to move · Tap monitor"
+              : locale === "vi"
+                ? "WASD / Kéo để di chuyển · Cuộn để thu phóng · Nhấn màn hình để vào IKKUN.OS · ESC để thoát"
+                : "WASD / Drag to move · Scroll to zoom · Click monitor for IKKUN.OS · ESC to exit"}
           </div>
         </div>
       )}
