@@ -174,7 +174,8 @@ export default async function LocaleLayout({
       {
         "@type": "WebSite",
         name: "Ikkun - workspace",
-        url: `${siteUrl}/${locale}/3d`,
+        alternateName: ["Ikkun", "Ikkun Workspace"],
+        url: `${siteUrl}/`,
         inLanguage: locale === "vi" ? "vi-VN" : "en-US",
       },
     ],
