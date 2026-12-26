@@ -1,8 +1,9 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
-import { ArrowDown, ArrowUp, Check, ImagePlus, Music, Pencil, Plus, RotateCcw, Save, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, FolderArchive, ImagePlus, Music, Pencil, Plus, RotateCcw, Save, Trash2, X } from "lucide-react";
 import {
+  normalizePlayUrlInput,
   type CustomAppConfig,
   type MusicTrackConfig,
   type RigConfig,
@@ -36,7 +37,7 @@ const BUILTIN_APPS: BuiltinAppMeta[] = [
     id: "game-platformer",
     label: "Platformer 2D",
     engine: "Unity WebGL",
-    playUrl: "https://gamebeta2d.netlify.app",
+    playUrl: "https://lkkun.itch.io/bunny-adventure",
     repoUrl: "https://github.com/minquan-kun/2d_platformer",
   },
   {
@@ -83,6 +84,8 @@ export function DevStudioDrawer({
   const [newPlayUrl, setNewPlayUrl] = useState("");
   const [newRepoUrl, setNewRepoUrl] = useState("");
   const [newIconPath, setNewIconPath] = useState("");
+  const [webglUploading, setWebglUploading] = useState(false);
+  const [webglMsg, setWebglMsg] = useState("");
   const [editingAppId, setEditingAppId] = useState<string | null>(null);
   const [target, setTarget] = useState<NonNullable<CustomAppConfig["target"]>>("main");
   const [launchMode, setLaunchMode] = useState<NonNullable<CustomAppConfig["launchMode"]>>("embedded");
@@ -206,6 +209,7 @@ export function DevStudioDrawer({
     setNewPlayUrl("");
     setNewRepoUrl("");
     setNewIconPath("");
+    setWebglMsg("");
   };
 
   const startEditApp = (app: CustomAppConfig) => {
@@ -235,11 +239,41 @@ export function DevStudioDrawer({
     }, 40);
   };
 
+  const uploadWebglZip = async (file: File) => {
+    setWebglUploading(true);
+    setWebglMsg("");
+    try {
+      const form = new FormData();
+      form.append("webglZip", file);
+      form.append("slug", newLabel.trim() || file.name.replace(/\.zip$/i, ""));
+      const res = await fetch("/api/dev-config", {
+        method: "POST",
+        body: form,
+      });
+      const data = await res.json();
+      if (res.ok && data.ok && data.publicPath) {
+        setNewPlayUrl(data.publicPath);
+        setWebglMsg(
+          locale === "vi"
+            ? `Đã giải nén WebGL: ${data.publicPath}`
+            : `Extracted WebGL: ${data.publicPath}`
+        );
+      } else {
+        setWebglMsg(data.error || "WebGL .zip upload failed.");
+      }
+    } catch {
+      setWebglMsg("Failed to upload WebGL .zip.");
+    } finally {
+      setWebglUploading(false);
+    }
+  };
+
   const handleSubmitCustomApp = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newLabel.trim()) return;
     const label = newLabel.trim();
     const engine = newEngine.trim() || "Web App";
+    const cleanedPlayUrl = normalizePlayUrlInput(newPlayUrl);
     if (editingAppId) {
       if (editingBuiltin) {
         const nextIcons = newIconPath.trim()
@@ -252,7 +286,7 @@ export function DevStudioDrawer({
             [editingAppId]: {
               label,
               engine,
-              playUrl: newPlayUrl.trim(),
+              playUrl: cleanedPlayUrl,
               repoUrl: newRepoUrl.trim(),
             },
           },
@@ -269,7 +303,7 @@ export function DevStudioDrawer({
                   windowTitle: `${label} — ${newEngine.trim() || "App"}`,
                   engine,
                   icon: newIconPath.trim() || "",
-                  playUrl: newPlayUrl.trim() || undefined,
+                  playUrl: cleanedPlayUrl || undefined,
                   repoUrl: newRepoUrl.trim() || "",
                 }
               : app
@@ -285,7 +319,7 @@ export function DevStudioDrawer({
         windowTitle: `${label} — ${newEngine.trim() || "App"}`,
         engine,
         icon: newIconPath.trim() || "",
-        playUrl: newPlayUrl.trim() || undefined,
+        playUrl: cleanedPlayUrl || undefined,
         repoUrl: newRepoUrl.trim() || "",
         gradient: "from-[#7856c9] to-[#7dd3fc]",
       };
@@ -912,16 +946,60 @@ export function DevStudioDrawer({
             </label>
           </div>
         )}
-        <input
-          type="url"
-          required={!editingBuiltin && launchMode === "external"}
-          pattern="https?://.+"
-          title="https://…"
-          value={newPlayUrl}
-          onChange={(e) => setNewPlayUrl(e.target.value)}
-          placeholder={!editingBuiltin && launchMode === "external" ? "Web URL * (https://...)" : "Play / Embed URL (https://...)"}
-          className="w-full rounded-lg bg-void/90 border border-white/15 px-2.5 py-1.5 text-xs text-white"
-        />
+        <div className="flex items-center gap-1.5">
+          <input
+            type={!editingBuiltin && launchMode === "external" ? "url" : "text"}
+            required={!editingBuiltin && launchMode === "external"}
+            pattern={!editingBuiltin && launchMode === "external" ? "https?://.+" : undefined}
+            title={
+              !editingBuiltin && launchMode === "external"
+                ? "https://…"
+                : "https://user.itch.io/game, <iframe>, or /games/slug/index.html"
+            }
+            value={newPlayUrl}
+            onChange={(e) => {
+              const val = e.target.value;
+              setNewPlayUrl(val.includes("<iframe") ? normalizePlayUrlInput(val) : val);
+            }}
+            placeholder={
+              !editingBuiltin && launchMode === "external"
+                ? "Web URL * (https://...)"
+                : locale === "vi"
+                  ? "Link itch.io, mã <iframe> hoặc /games/..."
+                  : "itch.io URL, <iframe>, or /games/..."
+            }
+            className="flex-1 min-w-0 rounded-lg bg-void/90 border border-white/15 px-2.5 py-1.5 text-xs text-white"
+          />
+          {(editingBuiltin || launchMode === "embedded") && (
+            <label
+              title={
+                locale === "vi"
+                  ? "Tải lên file .zip bản build WebGL (tự giải nén vào public/games/)"
+                  : "Upload WebGL build .zip (extracts to public/games/)"
+              }
+              className="inline-flex items-center gap-1 rounded-lg border border-spectral/40 bg-spectral/10 hover:bg-spectral/20 px-2 py-1.5 font-mono text-[10px] text-spectral cursor-pointer shrink-0"
+            >
+              <FolderArchive className="h-3 w-3 shrink-0" />
+              <span>{webglUploading ? "..." : "WebGL .zip"}</span>
+              <input
+                type="file"
+                accept=".zip,application/zip"
+                disabled={webglUploading}
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = "";
+                  if (f) void uploadWebglZip(f);
+                }}
+              />
+            </label>
+          )}
+        </div>
+        {webglMsg && (
+          <div className="font-mono text-[10px] text-spectral/90 px-1 break-all">
+            {webglMsg}
+          </div>
+        )}
         <input
           type="url"
           value={newRepoUrl}

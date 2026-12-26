@@ -70,3 +70,41 @@ export const RIG_STORAGE_KEY = "ikkun-3d-sound-v1";
 export const IS_DEV_MODE = process.env.NODE_ENV === "development";
 
 export const ALLOW_PERSONAL_CUSTOMIZE = IS_DEV_MODE;
+
+/** Extracts clean URL if user pasted a full `<iframe src="...">` snippet. */
+export function normalizePlayUrlInput(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  if (trimmed.includes("<iframe")) {
+    const srcMatch = trimmed.match(/\bsrc\s*=\s*["']([^"']+)["']/i);
+    const src = srcMatch?.[1]?.trim() ?? "";
+    if (/^https?:\/\/itch\.io\/embed\/[0-9]+/i.test(src)) {
+      const pageHref = trimmed.match(
+        /https?:\/\/[a-z0-9-]+\.itch\.io\/[a-z0-9_-]+/i
+      );
+      if (pageHref?.[0]) return pageHref[0];
+    }
+    if (src) return src;
+  }
+  return trimmed;
+}
+
+/** Converts itch.io page / embed-upload URLs into official playable embed-upload URLs. */
+export function toPlayableIframeSrc(raw?: string): string {
+  const clean = normalizePlayUrlInput(raw ?? "");
+  if (!clean) return "";
+  const pageMatch = clean.match(
+    /^https?:\/\/([a-z0-9-]+)\.itch\.io\/([a-z0-9_-]+)(?:\/)?(?:\?.*)?$/i
+  );
+  if (pageMatch) {
+    const canonical = `https://${pageMatch[1].toLowerCase()}.itch.io/${pageMatch[2]}`;
+    return `/api/itch-embed?url=${encodeURIComponent(canonical)}`;
+  }
+  const embedUploadMatch = clean.match(
+    /^https?:\/\/itch\.io\/embed-upload\/([0-9]+)(?:\?.*)?$/i
+  );
+  if (embedUploadMatch) {
+    return `https://itch.io/embed-upload/${embedUploadMatch[1]}?color=0b0d18`;
+  }
+  return clean;
+}

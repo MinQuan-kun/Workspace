@@ -434,7 +434,7 @@ export const PROJECTS: ProjectItem[] = [
     status: "prototype",
     featured: false,
     image: "/images/projects/2DPlatForm.png",
-    demoUrl: "https://gamebeta2d.netlify.app",
+    demoUrl: "https://lkkun.itch.io/bunny-adventure",
     githubUrl: "https://github.com/minquan-kun/2d_platformer",
     role: {
       en: "Solo Game Developer",
@@ -677,7 +677,7 @@ export const GAME_PROTOTYPES: GamePrototype[] = [
       },
     ],
     image: "/images/projects/2DPlatForm.png",
-    demoUrl: "https://gamebeta2d.netlify.app",
+    demoUrl: "https://lkkun.itch.io/bunny-adventure",
     githubUrl: "https://github.com/minquan-kun/2d_platformer",
   },
   {
