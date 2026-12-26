@@ -1,0 +1,52 @@
+body { margin: 0; background: var(--wash); }
+.mt .brand img { border-radius: 23%; flex: none; }
+#account {
+  width: 100%; max-width: none; height: 100dvh; max-height: none; padding: 18px;
+  background: radial-gradient(ellipse at 75% 105%, #d7d4ff, transparent 65%),
+    linear-gradient(125deg, #bef4e8, #effafa 56%, #dbf6fc);
+  color: #182e47; font-size: 14px; color-scheme: light;
+}
+#account[open] { display: flex; }
+#account .card {
+  display: grid; grid-template-columns: 42% 58%; margin: auto; width: min(740px, 100%);
+  border: 1px solid white; border-radius: 24px; background: white; overflow: hidden;
+  box-shadow: 0 14px 52px #20486b20;
+}
+#account .art {
+  position: relative; overflow: hidden;
+  background: radial-gradient(circle at 50% 68%, #ecfbfa 41%, transparent 41.4%),
+    linear-gradient(165deg, #ecfbf8, #a4ede4 75%, #b6dafa);
+}
+#account .brand { display: flex; align-items: center; font-size: 22px; font-weight: 700; margin: 26px; }
+#account .brand img { margin-right: 10px; }
+#account .brand span { color: #007970; }
+#account .portrait { position: absolute; bottom: 0; width: 100%; max-height: calc(100% - 82px); object-fit: contain; object-position: bottom; }
+#account .card section { padding: 36px 40px 28px; }
+#account .card h1 { font-size: 25px; font-weight: 700; letter-spacing: -.6px; }
+#account .card p { color: #566b84; font-size: 13px; margin-top: 5px; line-height: 1.6; overflow-wrap: anywhere; }
+#account .card form { margin-top: 22px; }
+#account .card label { display: block; font-weight: 600; margin-top: 13px; font-size: 13px; }
+#account .card input, #account .card code {
+  display: block; width: 100%; border: 1px solid #d9e6ef; border-radius: 10px; padding: 11px 13px;
+  background: #f6f9fc; margin-top: 6px; font-size: 14px; font-weight: 400;
+}
+#account .card code { user-select: all; overflow-wrap: anywhere; }
+#account .card input:focus { outline: 2px solid #48c9be; background: white; }
+#account .card button { font-weight: 600; font-size: 13px; padding: 9px 0; color: #007970; cursor: pointer; }
+#account .card button:hover { text-decoration: underline; }
+#account .card button:disabled { cursor: wait; opacity: .6; }
+#account .card #forgot { display: block; margin-left: auto; }
+#account .card #submit { width: 100%; padding: 12px; margin-top: 14px; background: #007970; color: white; border-radius: 10px; font-size: 15px; }
+#account .card #submit:hover { background: #00695f; text-decoration: none; }
+#account .card nav { display: flex; justify-content: center; flex-wrap: wrap; gap: 0 16px; margin-top: 10px; }
+#account .card [role=alert] { color: #b83557; }
+#account .card [role=alert]:empty, #account .card [hidden] { display: none; }
+@media (max-width: 625px) {
+  #account { padding: 12px; }
+  #account .card { max-width: 410px; display: block; }
+  #account .art { background: linear-gradient(120deg, #def8f4, #c3f1ea); }
+  #account .brand { margin: 20px; font-size: 18px; }
+  #account .portrait { max-height: 98%; width: 92px; right: 8px; }
+  #account .card section { padding: 23px; }
+  #account .card input { font-size: 16px; }
+}

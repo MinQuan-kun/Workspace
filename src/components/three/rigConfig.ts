@@ -2,6 +2,8 @@ import workspaceJson from "@/data/workspace-config.json";
 
 export interface CustomAppConfig {
   id: string;
+  target?: "main" | "laptop" | "both";
+  launchMode?: "embedded" | "external";
   label: string;
   windowTitle: string;
   engine: string;

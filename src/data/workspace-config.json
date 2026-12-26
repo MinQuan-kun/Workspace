@@ -64,6 +64,17 @@
   },
   "customApps": [
     {
+      "id": "app-miku-todo",
+      "label": "Miku Todo",
+      "windowTitle": "Miku Todo — Web App",
+      "engine": "Web App",
+      "target": "laptop",
+      "launchMode": "embedded",
+      "icon": "/images/icons/miku-todo-square.png",
+      "playUrl": "https://todoapp-rust.minquan-kun.workers.dev/",
+      "repoUrl": "https://github.com/MinQuan-kun/TodoApp"
+    },
+    {
       "id": "app-1797782997894",
       "label": "Goblin revenge",
       "windowTitle": "Goblin revenge — Unity webGL",

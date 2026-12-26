@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://todoapp-rust.minquan-kun.workers.dev; style-src 'self' 'unsafe-inline'; form-action 'none'; base-uri 'none'; object-src 'none'">
+  <title>Miku Todo</title>
+  <link rel="stylesheet" href="vendor/workspace.css">
+  <link rel="stylesheet" href="account.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <main id="workspace"></main>
+  <dialog id="account" aria-labelledby="heading">
+    <div class="card">
+      <div class="art" aria-hidden="true">
+        <div class="brand"><img src="/images/icons/miku-todo-square.png" width="42" height="42" alt="">Miku<span>Todo</span></div>
+        <img class="portrait" src="vendor/miku-portrait.webp" alt="">
+      </div>
+      <section>
+        <h1 id="heading">Đăng nhập</h1>
+        <p id="subtitle">Đồng bộ công việc với tài khoản Miku Todo.</p>
+        <form method="post">
+          <label hidden>Tên người dùng<input name="username" autocomplete="username" required></label>
+          <label>Email<input type="email" name="email" autocomplete="email" placeholder="you@example.com" required></label>
+          <label hidden>Mã khôi phục<input name="recovery_code" autocomplete="off" required></label>
+          <label hidden>Mật khẩu hiện tại<input name="current_password" type="password" autocomplete="current-password" required></label>
+          <label><span>Mật khẩu</span><input name="password" type="password" autocomplete="current-password" placeholder="••••••••" required></label>
+          <label hidden>Mật khẩu mới<input name="new_password" type="password" autocomplete="new-password" minlength="6" required></label>
+          <button type="button" id="forgot" data-mode="reset-password">Quên mật khẩu?</button>
+          <p role="alert"></p>
+          <code hidden></code>
+          <button id="submit" disabled>Đăng nhập</button>
+        </form>
+        <nav>
+          <button data-mode="register">Tạo tài khoản</button>
+          <button data-mode="login" hidden>Quay lại đăng nhập</button>
+          <button data-mode="recovery-code" hidden>Tạo mã khôi phục mới</button>
+          <button data-mode="change-password" hidden>Đổi mật khẩu</button>
+          <button id="back" hidden>Trở lại công việc</button>
+        </nav>
+      </section>
+    </div>
+  </dialog>
+</body>
+</html>

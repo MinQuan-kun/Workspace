@@ -1,0 +1,25 @@
+/* Once aligned, use a single 2D transform for accurate browser hit testing.
+   Override CSS3DRenderer's cached inline transforms without moving the portals. */
+.flatCamera {
+  transform: none !important;
+  transform-style: flat !important;
+}
+
+.flatCamera > .active {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(var(--screen-scale)) !important;
+}
+
+.flatCamera > :not(.active) {
+  visibility: hidden;
+}
+
+/* Keep the live OS (including the media elements) mounted while changing views. */
+.touchCamera > .active {
+  top: 2.75rem;
+  left: 0;
+  width: 100% !important;
+  height: calc(100% - 2.75rem) !important;
+  transform: none !important;
+}

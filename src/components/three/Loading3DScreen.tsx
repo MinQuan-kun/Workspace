@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { NewYearWelcome } from "./NewYearWelcome";
 
 interface Loading3DScreenProps {
   progress: number;
@@ -9,6 +10,9 @@ interface Loading3DScreenProps {
   visible: boolean;
   locale: "en" | "vi";
   onStart: () => void;
+  newYearEvent: boolean;
+  soundOn: boolean;
+  onToggleSound: () => void;
 }
 
 export function Loading3DScreen({
@@ -18,10 +22,14 @@ export function Loading3DScreen({
   visible,
   locale,
   onStart,
+  newYearEvent,
+  soundOn,
+  onToggleSound,
 }: Loading3DScreenProps) {
   useEffect(() => {
     if (!visible || !readyToStart) return;
     const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof Element && e.target.closest("button, a, dialog")) return;
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
         onStart();
@@ -32,6 +40,9 @@ export function Loading3DScreen({
   }, [visible, readyToStart, onStart]);
 
   const pct = Math.min(100, Math.max(0, Math.round(progress)));
+  if (newYearEvent) {
+    return <NewYearWelcome {...{ locale, readyToStart, visible, onStart, soundOn, onToggleSound }} progress={pct} />;
+  }
   const blocks = 20;
   const filled = Math.round((pct / 100) * blocks);
   const progressBar = `${"█".repeat(filled)}${"░".repeat(

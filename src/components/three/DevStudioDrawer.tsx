@@ -84,6 +84,14 @@ export function DevStudioDrawer({
   const [newRepoUrl, setNewRepoUrl] = useState("");
   const [newIconPath, setNewIconPath] = useState("");
   const [editingAppId, setEditingAppId] = useState<string | null>(null);
+  const [target, setTarget] = useState<NonNullable<CustomAppConfig["target"]>>("main");
+  const [launchMode, setLaunchMode] = useState<NonNullable<CustomAppConfig["launchMode"]>>("embedded");
+  const editingBuiltin = BUILTIN_APPS.some((app) => app.id === editingAppId);
+  const targetLabels = {
+    main: locale === "vi" ? "Màn hình chính" : "Main screen",
+    laptop: "Laptop",
+    both: locale === "vi" ? "Cả hai" : "Both",
+  };
   const appFormRef = useRef<HTMLFormElement | null>(null);
   const [newTrackTitle, setNewTrackTitle] = useState("");
   const [newTrackCover, setNewTrackCover] = useState("");
@@ -190,6 +198,8 @@ export function DevStudioDrawer({
   };
 
   const resetAppForm = () => {
+    setTarget("main");
+    setLaunchMode("embedded");
     setEditingAppId(null);
     setNewLabel("");
     setNewEngine("");
@@ -199,6 +209,8 @@ export function DevStudioDrawer({
   };
 
   const startEditApp = (app: CustomAppConfig) => {
+    setTarget(app.target ?? "main");
+    setLaunchMode(app.launchMode ?? "embedded");
     setEditingAppId(app.id);
     setNewLabel(app.label);
     setNewEngine(app.engine);
@@ -229,8 +241,7 @@ export function DevStudioDrawer({
     const label = newLabel.trim();
     const engine = newEngine.trim() || "Web App";
     if (editingAppId) {
-      const isBuiltin = BUILTIN_APPS.some((b) => b.id === editingAppId);
-      if (isBuiltin) {
+      if (editingBuiltin) {
         const nextIcons = newIconPath.trim()
           ? { ...rigConfig.appIcons, [editingAppId]: newIconPath.trim() }
           : rigConfig.appIcons;
@@ -252,6 +263,8 @@ export function DevStudioDrawer({
             app.id === editingAppId
               ? {
                   ...app,
+                  target,
+                  launchMode,
                   label,
                   windowTitle: `${label} — ${newEngine.trim() || "App"}`,
                   engine,
@@ -265,6 +278,8 @@ export function DevStudioDrawer({
       }
     } else {
       const nextApp: CustomAppConfig = {
+        target,
+        launchMode,
         id: `app-${Date.now()}`,
         label,
         windowTitle: `${label} — ${newEngine.trim() || "App"}`,
@@ -506,7 +521,7 @@ export function DevStudioDrawer({
       {/* Desktop Apps Visibility & Icon Upload */}
       <div className="space-y-2">
         <div className="font-mono text-[11px] text-muted uppercase">
-          {locale === "vi" ? "Ứng dụng & Icon màn hình chính" : "Main Screen Apps & Icons"}
+          {locale === "vi" ? "Ứng dụng và biểu tượng" : "Apps & icons"}
         </div>
         <div className="space-y-1.5">
           {BUILTIN_APPS.map((app) => {
@@ -540,7 +555,7 @@ export function DevStudioDrawer({
                 </button>
                 <div className="flex items-center gap-2 shrink-0">
                   <label className="font-mono text-[10px] text-spectral hover:underline cursor-pointer">
-                    {rigConfig.appIcons[app.id] ? "Đổi icon" : "+ Icon"}
+                    {rigConfig.appIcons[app.id] ? (locale === "vi" ? "Đổi icon" : "Change icon") : "+ Icon"}
                     <input
                       type="file"
                       accept="image/*"
@@ -577,7 +592,15 @@ export function DevStudioDrawer({
                 editingAppId === ca.id ? "border-spectral" : "border-spectral/25"
               }`}
             >
-              <span className="text-xs text-white truncate">{ca.label}</span>
+              <label className="flex min-w-0 items-center gap-2 cursor-pointer text-xs text-white">
+                <input type="checkbox" className="accent-[#7856c9] shrink-0 h-4 w-4"
+                  checked={!rigConfig.hiddenApps.includes(ca.id)}
+                  onChange={() => toggleAppVisibility(ca.id)} />
+                <span className="truncate">{ca.label}</span>
+              </label>
+              <span className="ml-auto text-[10px] shrink-0 text-spectral">
+                {targetLabels[ca.target ?? "main"]}{ca.launchMode === "external" && " ↗"}
+              </span>
               <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
@@ -592,6 +615,7 @@ export function DevStudioDrawer({
                   onClick={() => {
                     onUpdateRig({
                       customApps: rigConfig.customApps.filter((x) => x.id !== ca.id),
+                      hiddenApps: rigConfig.hiddenApps.filter((id) => id !== ca.id),
                     });
                     if (editingAppId === ca.id) resetAppForm();
                   }}
@@ -808,7 +832,7 @@ export function DevStudioDrawer({
           </div>
           {editingAppId && (
             <div className="flex items-center gap-2">
-              {BUILTIN_APPS.some((b) => b.id === editingAppId) &&
+              {editingBuiltin &&
                 rigConfig.builtinApps?.[editingAppId] && (
                   <button
                     type="button"
@@ -839,7 +863,7 @@ export function DevStudioDrawer({
           type="text"
           value={newLabel}
           onChange={(e) => setNewLabel(e.target.value)}
-          placeholder="Tên ứng dụng *"
+          placeholder={locale === "vi" ? "Tên ứng dụng *" : "App name *"}
           required
           className="w-full rounded-lg bg-void/90 border border-white/15 px-2.5 py-1.5 text-xs text-white"
         />
@@ -869,16 +893,39 @@ export function DevStudioDrawer({
             />
           </label>
         </div>
+        {!editingBuiltin && (
+          <div className="grid grid-cols-2 gap-2 text-xs text-light">
+            <label>{locale === "vi" ? "Thiết bị" : "Device"}
+              <select className="mt-1 w-full rounded-lg bg-void p-2 border border-white/15"
+                value={target} onChange={(e) => setTarget(e.target.value as typeof target)}>
+                {Object.entries(targetLabels).map(([id, label]) => (
+                  <option value={id} key={id}>{label}</option>
+                ))}
+              </select>
+            </label>
+            <label>{locale === "vi" ? "Cách mở" : "Open in"}
+              <select className="mt-1 w-full rounded-lg bg-void p-2 border border-white/15"
+                value={launchMode} onChange={(e) => setLaunchMode(e.target.value as typeof launchMode)}>
+                <option value="embedded">IKKUN.OS</option>
+                <option value="external">{locale === "vi" ? "Tab mới ↗" : "New tab ↗"}</option>
+              </select>
+            </label>
+          </div>
+        )}
         <input
           type="url"
+          required={!editingBuiltin && launchMode === "external"}
+          pattern="https?://.+"
+          title="https://…"
           value={newPlayUrl}
           onChange={(e) => setNewPlayUrl(e.target.value)}
-          placeholder="Play / Embed URL (https://...)"
+          placeholder={!editingBuiltin && launchMode === "external" ? "Web URL * (https://...)" : "Play / Embed URL (https://...)"}
           className="w-full rounded-lg bg-void/90 border border-white/15 px-2.5 py-1.5 text-xs text-white"
         />
         <input
           type="url"
           value={newRepoUrl}
+          pattern="https?://.+"
           onChange={(e) => setNewRepoUrl(e.target.value)}
           placeholder="GitHub Repo URL"
           className="w-full rounded-lg bg-void/90 border border-white/15 px-2.5 py-1.5 text-xs text-white"
