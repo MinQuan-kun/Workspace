@@ -52,6 +52,10 @@ export async function generateMetadata({
   const title = t("title");
   const description = t("description");
   const canonicalPath = `/${locale}/3d`;
+  const previewUrl = `${siteUrl}/images/preview/cozy-2027-${locale}.jpg`;
+  const previewAlt = locale === "vi"
+    ? "Góc máy của Ikkun trong phòng 3D với đèn lồng và pháo hoa đón năm mới 2027"
+    : "Ikkun’s 3D workspace with lanterns and fireworks for New Year 2027";
 
   return {
     metadataBase: new URL(siteUrl),
@@ -97,12 +101,12 @@ export async function generateMetadata({
       description,
       images: [
         {
-          url: `${siteUrl}/images/preview/main.png`,
-          secureUrl: `${siteUrl}/images/preview/main.png`,
-          width: 2434,
-          height: 1152,
-          type: "image/png",
-          alt: "Ikkun - workspace",
+          url: previewUrl,
+          secureUrl: previewUrl,
+          width: 1200,
+          height: 630,
+          type: "image/jpeg",
+          alt: previewAlt,
         },
       ],
     },
@@ -110,7 +114,7 @@ export async function generateMetadata({
       card: "summary_large_image",
       title,
       description,
-      images: [`${siteUrl}/images/preview/main.png`],
+      images: [{ url: previewUrl, alt: previewAlt }],
     },
     robots: {
       index: true,

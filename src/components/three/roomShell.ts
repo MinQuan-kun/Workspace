@@ -351,8 +351,6 @@ export function createShell(scene: THREE.Scene) {
   updateCurtainVisuals(0.82);
   const details = group(windowGroup);
   box(details, "#c19569", 0, -1.262, 0.025, 3.797, 0.072, 0.26, 0.023);
-  box(details, "#a28763", 0.074, -0.082, 0.017, 0.032, 0.21, 0.045, 0.014);
-  box(details, "#edd7ba", 0.131, -0.03, 0.042, 0.142, 0.034, 0.045, 0.011);
   const ac = group(details, 0, 2.001, 0.2);
   box(ac, "#f0ece6", 0, 0, 0, 1.967, 0.622, 0.456, 0.075);
   box(ac, "#555972", 0, -0.188, 0.224, 1.711, 0.129, 0.017, 0.008);

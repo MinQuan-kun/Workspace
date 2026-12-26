@@ -21,7 +21,7 @@ An interactive 3D developer desk setup and Windows-style virtual OS built with *
 - **Dev Studio (`npm run dev` only)**
   - Live customization drawer for `Event: Noel`, **Screen Wallpapers** (`Main` / `Laptop`), **Wall Posters** (`Left` / `Right`), desktop app visibility & icons, and custom apps persisted to `src/data/workspace-config.json`.
 - **Performance & SEO**
-  - Draco + WebP compressed `.glb` models, `shadowMap.autoUpdate = false` on-demand shadow updates, capped `devicePixelRatio`, bilingual (`en` / `vi`) OpenGraph/Twitter preview metadata (`/images/preview/main.png`), `sitemap.xml`, `robots.txt`, and `manifest.webmanifest`.
+  - Draco + WebP compressed `.glb` models, `shadowMap.autoUpdate = false` on-demand shadow updates, capped `devicePixelRatio`, bilingual (`en` / `vi`) OpenGraph/Twitter preview metadata (`/images/preview/cozy-2027-{locale}.jpg`), `sitemap.xml`, `robots.txt`, and `manifest.webmanifest`.
 
 ---
 

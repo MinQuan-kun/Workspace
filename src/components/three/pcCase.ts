@@ -291,5 +291,5 @@ export function createPC(scene: THREE.Scene, maxAniso: number) {
   cautionSticker.position.set(glassX - 0.01, caseFeetH + caseH - 0.13, -caseD / 2 + 0.12);
   pcGroup.add(cautionSticker);
 
-  return { pcGroup, pcCaseTopY: caseFeetH + caseH };
+  return { pcGroup, pcCaseTopY: topFilterPlane.position.y };
 }

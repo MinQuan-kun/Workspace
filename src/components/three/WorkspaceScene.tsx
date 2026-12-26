@@ -1142,7 +1142,8 @@ export function WorkspaceScene() {
           wrap.scale.setScalar(opts.targetSize / refDim);
           wrap.updateMatrixWorld(true);
 
-          const box = new THREE.Box3().setFromObject(wrap);
+          // Rotated mesh bounds extend below the airplane wheels. Align to the actual vertices.
+          const box = new THREE.Box3().setFromObject(wrap, true);
           const center = box.getCenter(new THREE.Vector3());
           wrap.position.set(
             opts.alignMinX ? -box.min.x : -center.x,
@@ -1198,7 +1199,7 @@ export function WorkspaceScene() {
       url: "/models/miside-airplane.glb",
       targetSize: 0.22,
       axis: "maxXZ",
-      pos: [0, pcCaseTopY + 0.002, 0.15],
+      pos: [0, pcCaseTopY, 0.1],
       rotY: 0.45,
       parent: pcGroup,
     });
