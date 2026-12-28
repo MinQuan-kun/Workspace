@@ -24,6 +24,7 @@ import {
   type RigConfig,
 } from "@/components/three/rigConfig";
 import { MusicPlayer } from "./MusicPlayer";
+import { ScreenWallpaper } from "./ScreenWallpaper";
 import { soundEngine } from "@/components/three/soundEngine";
 
 type AppId = string;
@@ -35,6 +36,9 @@ interface IkkunOSProps {
   isFocused: boolean;
   mobileMode?: boolean;
   autoStartMusic?: boolean;
+  videoRef?: React.RefObject<HTMLVideoElement | null>;
+  wallpaperActive: boolean;
+  onWallpaperResult?: (ok: boolean) => void;
   rigConfig: RigConfig;
   onFocusMonitor: () => void;
   onToggleLocale: () => void;
@@ -47,6 +51,9 @@ export function IkkunOS({
   isFocused,
   mobileMode = false,
   autoStartMusic = false,
+  videoRef,
+  wallpaperActive,
+  onWallpaperResult,
   rigConfig,
   onFocusMonitor,
   onToggleLocale,
@@ -291,15 +298,14 @@ export function IkkunOS({
       className="relative w-full h-full bg-[#080910] text-[#f5f3ff] overflow-hidden select-none flex flex-col justify-between font-sans"
     >
       {/* Configurable Wallpaper (Synced from workspace-config.json) */}
-      <img
-        src={
-          variant === "laptop"
-            ? rigConfig.laptopWallpaper
-            : rigConfig.mainWallpaper
-        }
-        alt=""
-        className={`absolute inset-0 w-full h-full pointer-events-none ${mobileMode ? "object-cover" : "object-fill"
-          }`}
+      <ScreenWallpaper
+        key={variant === "laptop" ? rigConfig.laptopWallpaper : rigConfig.mainWallpaper}
+        src={variant === "laptop" ? rigConfig.laptopWallpaper : rigConfig.mainWallpaper}
+        laptop={variant === "laptop"}
+        active={wallpaperActive && !isShutdown}
+        videoRef={videoRef}
+        fade={variant === "laptop" && rigConfig.laptopEgg.fade}
+        onResult={onWallpaperResult}
       />
 
       {/* Shutdown Overlay */}

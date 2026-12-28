@@ -2,10 +2,25 @@
   "accentColor": "#7856c9",
   "christmasEvent": false,
   "newYearEvent": true,
-  "mainWallpaper": "/images/screen/main_screen.jpg",
-  "laptopWallpaper": "/images/screen/laptop_screen.jpg",
-  "wallPosterLeft": "/images/hero/pic2.jpg",
-  "wallPosterRight": "/images/hero/pic1.jpg",
+  "mainWallpaper": "/images/screen/miside-mita-winter-wallsflow-com.mp4",
+  "laptopWallpaper": "/images/screen/mita-menu.mp4",
+  "secretWallpaper": "/images/screen/YTSave.to_YouTube_Media_fXsPGWQYuWM_Crazy-Mita-Wallpaper-MiSide_001_1080p.mp4",
+  "laptopEgg": {
+    "enabled": true,
+    "trigger": "combined",
+    "probability": 40,
+    "minutes": 5,
+    "react": true,
+    "fade": true
+  },
+  "roomPhotos": [
+    "/images/hero/MitaHi.png",
+    "/images/hero/MisideKindess.jpg",
+    "/images/hero/Mitawallpaper.jpg",
+    "/images/hero/NoelMiside.jpg"
+  ],
+  "wallPosterLeft": "/images/hero/TheMoneyCat.jpg",
+  "wallPosterRight": "/images/hero/CoffeeCat.jpg",
   "musicPlaylist": [
     {
       "id": "track-1797929824630",

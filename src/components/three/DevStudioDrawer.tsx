@@ -3,12 +3,17 @@
 import { useRef, useState, type FormEvent } from "react";
 import { ArrowDown, ArrowUp, Check, FolderArchive, ImagePlus, Music, Pencil, Plus, RotateCcw, Save, Trash2, X } from "lucide-react";
 import {
+  liveWallpapers,
+  mitaWallpapers,
+  wallpaperPoster,
   normalizePlayUrlInput,
   type CustomAppConfig,
   type MusicTrackConfig,
   type RigConfig,
   type WorkspaceConfig,
 } from "@/components/three/rigConfig";
+import { LaptopEggSettings } from "./LaptopEggSettings";
+import type { Preview } from "./useLaptopEgg";
 
 interface BuiltinAppMeta {
   id: string;
@@ -64,6 +69,10 @@ const BUILTIN_APPS: BuiltinAppMeta[] = [
 ];
 
 interface DevStudioDrawerProps {
+  preview: Preview;
+  setPreview: (mode: Preview) => void;
+  slot: { start: number; end: number } | null;
+  secretFailed: boolean;
   locale: "en" | "vi";
   rigConfig: RigConfig;
   onUpdateRig: (patch: Partial<RigConfig>) => void;
@@ -71,11 +80,16 @@ interface DevStudioDrawerProps {
 }
 
 export function DevStudioDrawer({
+  preview, setPreview, slot, secretFailed,
   locale,
   rigConfig,
   onUpdateRig,
   onClose,
 }: DevStudioDrawerProps) {
+  const frameLabels = {
+    vi: ["Đầu giường", "Cạnh gối", "Cạnh cửa sổ · trên", "Cạnh cửa sổ · dưới"],
+    en: ["Headboard", "By the pillow", "Window · upper", "Window · lower"],
+  };
   const [saving, setSaving] = useState(false);
   const [autoPush, setAutoPush] = useState(true);
   const [saveMsg, setSaveMsg] = useState("");
@@ -106,7 +120,10 @@ export function DevStudioDrawer({
     folder: "screen" | "icons" | "hero" | "music" | "audio",
     onUploaded: (publicPath: string) => void
   ) => {
+    const reportError = () => setSaveMsg(locale === "vi" ? "Không tải được tệp. Kiểm tra định dạng và kích thước." : "Upload failed. Check file type and size.");
+    setSaveMsg("");
     const reader = new FileReader();
+    reader.onerror = reportError;
     reader.onload = async () => {
       if (typeof reader.result !== "string") return;
       try {
@@ -124,8 +141,9 @@ export function DevStudioDrawer({
         const data = await res.json();
         if (data.ok && data.publicPath) {
           onUploaded(data.publicPath);
-        }
+        } else reportError();
       } catch (err) {
+        reportError();
         console.error("Upload failed:", err);
       }
     };
@@ -141,6 +159,9 @@ export function DevStudioDrawer({
       newYearEvent: Boolean(rigConfig.newYearEvent),
       mainWallpaper: rigConfig.mainWallpaper,
       laptopWallpaper: rigConfig.laptopWallpaper,
+      secretWallpaper: rigConfig.secretWallpaper,
+      laptopEgg: rigConfig.laptopEgg,
+      roomPhotos: rigConfig.roomPhotos,
       wallPosterLeft: rigConfig.wallPosterLeft,
       wallPosterRight: rigConfig.wallPosterRight,
       musicPlaylist: rigConfig.musicPlaylist ?? [],
@@ -372,7 +393,8 @@ export function DevStudioDrawer({
   return (
     <div
       data-dev-studio="true"
-      className="fixed top-20 right-4 sm:right-6 z-40 w-[calc(100vw-2rem)] sm:w-96 max-h-[78vh] overflow-y-auto rounded-2xl glass-panel-elevated p-5 space-y-4 shadow-2xl border border-lavender/35"
+      style={{ backgroundColor: "color-mix(in srgb, var(--color-abyss) 96%, transparent)" }}
+      className="fixed top-20 left-4 sm:left-6 z-40 w-[calc(100vw-2rem)] sm:w-96 max-h-[78vh] overflow-y-auto rounded-2xl glass-panel-elevated p-5 space-y-4 shadow-2xl border border-lavender/35"
     >
       <div className="flex items-center justify-between">
         <div>
@@ -430,65 +452,114 @@ export function DevStudioDrawer({
         </button>
       </div>
 
-      {/* Wallpapers */}
       <div className="space-y-2.5">
-        <div className="font-mono text-[11px] text-muted uppercase">
-          {locale === "vi" ? "Ảnh nền màn hình" : "Screen Wallpapers"}
-        </div>
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-2">
-            <input
-              type="text"
-              value={rigConfig.mainWallpaper}
-              onChange={(e) => onUpdateRig({ mainWallpaper: e.target.value })}
-              placeholder="/images/screen/main_screen.jpg"
-              className="flex-1 rounded-lg bg-void/80 border border-white/15 px-2.5 py-1.5 font-mono text-[11px] text-white"
-            />
-            <label className="inline-flex items-center gap-1 rounded-lg border border-spectral/40 bg-spectral/15 px-2.5 py-1.5 font-mono text-[11px] text-spectral cursor-pointer">
-              <ImagePlus className="h-3.5 w-3.5" />
-              <span>Main</span>
+        <h3 className="font-mono text-[11px] text-muted uppercase">
+          {locale === "vi" ? "Hình nền · Ảnh, GIF hoặc video" : "Wallpapers · Image, GIF or video"}
+        </h3>
+        {(["mainWallpaper", "laptopWallpaper", "secretWallpaper"] as const).map((key) => {
+          const laptop = key !== "mainWallpaper";
+          const title = key === "secretWallpaper" ? (locale === "vi" ? "Bí mật" : "Secret")
+            : laptop ? "Laptop" : locale === "vi" ? "Màn hình chính" : "Main display";
+          const choices = [...liveWallpapers, wallpaperPoster("", laptop), ...(laptop ? mitaWallpapers : [])];
+          return (
+            <div key={key} className="space-y-1.5">
+              <div className="flex gap-2">
+                <input
+                  aria-label={title}
+                  type="text"
+                  value={rigConfig[key]}
+                  onChange={(e) => onUpdateRig({ [key]: e.target.value.trim() })}
+                  placeholder="/images/screen/…"
+                  className="min-w-0 flex-1 rounded-lg bg-void/80 border border-white/15 px-2 py-1.5 font-mono text-[11px] text-white"
+                />
+                <label className="inline-flex items-center gap-1 rounded-lg border border-spectral/40 bg-spectral/15 px-2 py-1.5 text-xs text-spectral cursor-pointer">
+                  <ImagePlus size={14} />
+                  {title}
+                  <input
+                    type="file"
+                    accept="image/*,video/mp4,video/webm"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file)
+                        void uploadToProject(file, "screen", (path) =>
+                          onUpdateRig({ [key]: path })
+                        );
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {choices.map((src, i) => (
+                  <button
+                    type="button"
+                    key={src}
+                    aria-pressed={rigConfig[key] === src}
+                    onClick={() => onUpdateRig({ [key]: src })}
+                    className="rounded-md px-2 py-1 text-[11px] hover:bg-white/10 aria-pressed:bg-spectral/20 aria-pressed:text-spectral cursor-pointer"
+                  >
+                    {
+                      (locale === "vi"
+                        ? ["Cổng trăng", "Chuyến tàu", "Ảnh cũ", "MiSide Menu", "Crazy Mita"]
+                        : ["Moon gate", "Last train", "Original", "MiSide Menu", "Crazy Mita"])[i]
+                    }
+                  </button>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+        <p className="text-xs text-muted">
+          {locale === "vi"
+            ? "Video MP4 / WebM phát lặp, tắt tiếng. Nên dùng tệp cục bộ."
+            : "MP4 / WebM loops silently. Local files recommended."}
+        </p>
+        <LaptopEggSettings
+          vi={locale === "vi"} config={rigConfig.laptopEgg}
+          update={(patch) => onUpdateRig({ laptopEgg: { ...rigConfig.laptopEgg, ...patch } })}
+          valid={!!rigConfig.secretWallpaper && rigConfig.secretWallpaper !== rigConfig.laptopWallpaper}
+          preview={preview} setPreview={setPreview} slot={slot} failed={secretFailed}
+        />
+      </div>
+
+      <div className="space-y-2">
+        <h3 className="font-mono text-[11px] text-muted uppercase">
+          {locale === "vi" ? "Khung ảnh trong phòng" : "Room pictures"}
+        </h3>
+        {frameLabels[locale].map((title, i) => {
+          function update(src: string) {
+            const roomPhotos = [...(rigConfig.roomPhotos ?? [])];
+            roomPhotos[i] = src;
+            onUpdateRig({ roomPhotos });
+          }
+          return (
+            <div key={title} className="flex items-center gap-2">
               <input
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) {
-                    void uploadToProject(f, "screen", (p) =>
-                      onUpdateRig({ mainWallpaper: p })
-                    );
-                  }
-                }}
+                type="text"
+                aria-label={title}
+                value={rigConfig.roomPhotos?.[i] ?? ""}
+                onChange={(e) => update(e.target.value)}
+                placeholder={locale === "vi" ? "Hoàng hôn mặc định" : "Default sunset"}
+                className="min-w-0 flex-1 rounded-lg bg-void/80 border border-white/15 px-2 py-1.5 font-mono text-[11px] text-white"
               />
-            </label>
-          </div>
-          <div className="flex items-center gap-2">
-            <input
-              type="text"
-              value={rigConfig.laptopWallpaper}
-              onChange={(e) => onUpdateRig({ laptopWallpaper: e.target.value })}
-              placeholder="/images/screen/laptop_screen.jpg"
-              className="flex-1 rounded-lg bg-void/80 border border-white/15 px-2.5 py-1.5 font-mono text-[11px] text-white"
-            />
-            <label className="inline-flex items-center gap-1 rounded-lg border border-spectral/40 bg-spectral/15 px-2.5 py-1.5 font-mono text-[11px] text-spectral cursor-pointer">
-              <ImagePlus className="h-3.5 w-3.5" />
-              <span>Laptop</span>
-              <input
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) {
-                    void uploadToProject(f, "screen", (p) =>
-                      onUpdateRig({ laptopWallpaper: p })
-                    );
-                  }
-                }}
-              />
-            </label>
-          </div>
-        </div>
+              <label className="flex items-center gap-1 cursor-pointer text-xs text-spectral">
+                <ImagePlus size={14} />
+                {title}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) void uploadToProject(file, "hero", update);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+            </div>
+          );
+        })}
       </div>
 
       {/* Wall Posters */}
@@ -502,7 +573,7 @@ export function DevStudioDrawer({
               type="text"
               value={rigConfig.wallPosterLeft}
               onChange={(e) => onUpdateRig({ wallPosterLeft: e.target.value })}
-              placeholder="/images/hero/pic2.jpg"
+              placeholder="/images/hero/TheMoneyCat.jpg"
               className="flex-1 rounded-lg bg-void/80 border border-white/15 px-2.5 py-1.5 font-mono text-[11px] text-white"
             />
             <label className="inline-flex items-center gap-1 rounded-lg border border-spectral/40 bg-spectral/15 px-2.5 py-1.5 font-mono text-[11px] text-spectral cursor-pointer">
@@ -528,7 +599,7 @@ export function DevStudioDrawer({
               type="text"
               value={rigConfig.wallPosterRight}
               onChange={(e) => onUpdateRig({ wallPosterRight: e.target.value })}
-              placeholder="/images/hero/pic1.jpg"
+              placeholder="/images/hero/CoffeeCat.jpg"
               className="flex-1 rounded-lg bg-void/80 border border-white/15 px-2.5 py-1.5 font-mono text-[11px] text-white"
             />
             <label className="inline-flex items-center gap-1 rounded-lg border border-spectral/40 bg-spectral/15 px-2.5 py-1.5 font-mono text-[11px] text-spectral cursor-pointer">

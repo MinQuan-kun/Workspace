@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -29,6 +29,8 @@ import { addGarlands, createBlossomTree } from "./newYearDecor";
 import {
   DEFAULT_RIG_CONFIG,
   IS_DEV_MODE,
+  isVideo,
+  wallpaperPoster,
   RIG_STORAGE_KEY,
   type RigConfig,
 } from "@/components/three/rigConfig";
@@ -39,9 +41,13 @@ import { roomCamera, focusScreen, type RoomView } from "./roomCamera";
 import { createPC } from "./pcCase";
 import { createDevices } from "./workspaceDevices";
 import { createShell } from "./roomShell";
+import { createMita } from "./mita";
+import { MitaPanel } from "./MitaPanel";
+import { useLaptopEgg } from "./useLaptopEgg";
+import { roomPhotos } from "./roomPhotos";
 import { soundEngine } from "@/components/three/soundEngine";
 
-type CameraMode = "room" | "monitor" | "laptop" | "posterLeft" | "posterRight";
+type CameraMode = "room" | "monitor" | "laptop" | "poster";
 function createFeltDeskmatTexture(): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = 512;
@@ -85,6 +91,7 @@ export function WorkspaceScene() {
   const outerBgRef = useRef<HTMLDivElement | null>(null);
 
   const [roomView, setRoomView] = useState<RoomView | null>("desk");
+  const [mita, setMita] = useState<ReturnType<typeof createMita> | null>(null);
   const viewActions = useRef<ReturnType<typeof roomCamera> | null>(null);
   const [cameraMode, setCameraMode] = useState<CameraMode>("room");
   const [wallLightOn, setWallLightOn] = useState(true);
@@ -94,6 +101,20 @@ export function WorkspaceScene() {
   const [volumeOpen, setVolumeOpen] = useState(false);
   const [rigConfig, setRigConfig] = useState<RigConfig>(DEFAULT_RIG_CONFIG);
   const [devOpen, setDevOpen] = useState(false);
+  const egg = useLaptopEgg(rigConfig.laptopEgg, devOpen);
+  const scheduleReady = !!egg.slot;
+  const [failedSecret, setFailedSecret] = useState("");
+  const [mitaLine, setMitaLine] = useState(false);
+  const secret = egg.secret && !!rigConfig.secretWallpaper &&
+    rigConfig.secretWallpaper !== rigConfig.laptopWallpaper && failedSecret !== rigConfig.secretWallpaper;
+  const laptopConfig = useMemo(() => secret
+    ? { ...rigConfig, laptopWallpaper: rigConfig.secretWallpaper }
+    : rigConfig, [rigConfig, secret]);
+  const readyWallpaper = useRef("");
+  const laptopDisplay = useRef({ poster: "", animatedImage: false, react: false });
+  const laptopVideo = useRef<HTMLVideoElement>(null);
+  const keysRef = useRef(new Set<string>());
+  const blockNavigation = useRef(false);
   const [osContainer, setOsContainer] = useState<HTMLDivElement | null>(null);
   const [laptopOsContainer, setLaptopOsContainer] = useState<HTMLDivElement | null>(null);
 
@@ -115,6 +136,19 @@ export function WorkspaceScene() {
   const joystickBaseRef = useRef<HTMLDivElement | null>(null);
   const joystickKnobRef = useRef<HTMLDivElement | null>(null);
   const joystickPointerIdRef = useRef<number | null>(null);
+  const resetJoystick = useCallback(() => {
+    joystickPointerIdRef.current = null;
+    mobileJoystickRef.current = { x: 0, y: 0 };
+    if (joystickKnobRef.current) joystickKnobRef.current.style.transform = "translate(0px, 0px)";
+  }, []);
+  const stopMoving = useCallback(() => {
+    keysRef.current.clear();
+    resetJoystick();
+  }, [resetJoystick]);
+  useEffect(() => {
+    blockNavigation.current = devOpen;
+    stopMoving();
+  }, [cameraMode, isMobileView, devOpen, stopMoving]);
   const lastHoverEnterRef = useRef(0);
   const lastHoverExitRef = useRef(0);
   const hasEnteredMonitorRef = useRef(false);
@@ -220,13 +254,6 @@ export function WorkspaceScene() {
     } else {
       hasEnteredMonitorRef.current = false;
     }
-    if (cameraMode !== "room") {
-      joystickPointerIdRef.current = null;
-      mobileJoystickRef.current = { x: 0, y: 0 };
-      if (joystickKnobRef.current) {
-        joystickKnobRef.current.style.transform = "translate(0px, 0px)";
-      }
-    }
 
     if (webglElRef.current && cssElRef.current) {
       const inScreen = cameraMode === "monitor" || cameraMode === "laptop";
@@ -247,10 +274,17 @@ export function WorkspaceScene() {
   }, [cameraMode, isMobileView]);
 
   useEffect(() => {
-    rigConfigRef.current = rigConfig;
+    rigConfigRef.current = laptopConfig;
+    const src = laptopConfig.laptopWallpaper;
+    const animatedImage = /\.(gif|apng)(?:[?#]|$)/i.test(src);
+    laptopDisplay.current = {
+      poster: !scheduleReady ? "" : isVideo(src) || animatedImage || !src ? wallpaperPoster(src, true) : src,
+      animatedImage,
+      react: secret && rigConfig.laptopEgg.react,
+    };
     soundEngine.enabled = rigConfig.soundEnabled && rigConfig.soundVolume > 0;
     soundEngine.volume = rigConfig.soundVolume / 100;
-  }, [rigConfig]);
+  }, [rigConfig, secret, laptopConfig, scheduleReady]);
 
   useEffect(() => {
     const container = mountRef.current;
@@ -343,7 +377,11 @@ export function WorkspaceScene() {
     const updateLights = roomLighting(scene, isMobile, shell);
     let curtainOpenTarget = 0.82,
       curtainOpenCurrent = 0.82;
-    const dial = furnish(scene, rearWall);
+    const furniture = furnish(scene, rearWall);
+    const { dial } = furniture;
+    const gallery = roomPhotos(furniture);
+    let photoSources = rigConfigRef.current.roomPhotos;
+    gallery.update(photoSources);
     // LoadingManager tracks ALL glTF models + textures before hiding Loading3DScreen
     let assetsReady = false;
     let firstFrameAfterLoad = false;
@@ -377,6 +415,8 @@ export function WorkspaceScene() {
 
     const feltTex = createFeltDeskmatTexture();
     const textureLoader = new THREE.TextureLoader(loadingManager);
+    // Runtime wallpaper swaps must not restart the room loading manager.
+    const wallpaperLoader = new THREE.TextureLoader();
     // Deskmat centered in front of VSP monitor
     const deskMatMesh = new THREE.Mesh(
       new THREE.BoxGeometry(1.64, 0.012, 0.607),
@@ -422,9 +462,14 @@ export function WorkspaceScene() {
       laptopView = focusScreen(camera, laptopScreenHole);
     const { pos: monitorCamPos, target: monitorTarget } = monitorView;
     const { pos: laptopCamPos, target: laptopTarget } = laptopView;
+    const companion = createMita(scene, camera, [monitorTarget, laptopTarget], setMitaLine);
+    setMita(companion);
     let laptopWallpaperTex: THREE.Texture | null = null;
+    let liveTexture: THREE.VideoTexture | null = null;
     let activeLaptopWallpaperUrl = "";
     let lastLaptopCssMode: boolean | null = null;
+    let fadeStart = -1;
+    let lastWallpaper = "";
 
     // Click or hover on monitor/laptop in room view -> Focus screen; drag/click curtains -> Slide horizontally
     const raycaster = new THREE.Raycaster();
@@ -435,10 +480,8 @@ export function WorkspaceScene() {
     let dragStartCurtain = curtainOpenTarget;
     let curtainDidDrag = false;
 
-    let wallArtLeftMesh: THREE.Mesh | null = null;
-    let wallArtRightMesh: THREE.Mesh | null = null;
-    let activeWallLeftUrl = rigConfigRef.current.wallPosterLeft || "/images/hero/pic2.jpg";
-    let activeWallRightUrl = rigConfigRef.current.wallPosterRight || "/images/hero/pic1.jpg";
+    let activeWallLeftUrl = rigConfigRef.current.wallPosterLeft || "/images/hero/TheMoneyCat.jpg";
+    let activeWallRightUrl = rigConfigRef.current.wallPosterRight || "/images/hero/CoffeeCat.jpg";
 
     const stopTour = () => {
       if (cameraModeRef.current === "room" && !isLoadingRef.current) {
@@ -458,6 +501,7 @@ export function WorkspaceScene() {
         -((e.clientY - rect.top) / rect.height) * 2 + 1
       );
       raycaster.setFromCamera(ndc, camera);
+      if (companion.hit(raycaster.ray)) return;
       const hitLeft = raycaster.intersectObject(leftCurtainPanel, true).length > 0;
       const hitRight = !hitLeft && raycaster.intersectObject(rightCurtainPanel, true).length > 0;
       if (hitLeft || hitRight) {
@@ -491,11 +535,8 @@ export function WorkspaceScene() {
       );
       raycaster.setFromCamera(ndc, camera);
 
-      if (cameraModeRef.current === "posterLeft" || cameraModeRef.current === "posterRight") {
-        const activePoster =
-          cameraModeRef.current === "posterLeft" ? wallArtLeftMesh : wallArtRightMesh;
-        const hitActive = activePoster && raycaster.intersectObject(activePoster, false).length > 0;
-        if (!hitActive) {
+      if (cameraModeRef.current === "poster") {
+        if (!raycaster.intersectObject(activePoster.art, false).length) {
           lastHoverExitRef.current = Date.now();
           returningToRoomRef.current = true;
           setCameraMode("room");
@@ -503,6 +544,11 @@ export function WorkspaceScene() {
         return;
       }
 
+      if (companion.hit(raycaster.ray)) {
+        setHoverPill(null);
+        companion.onClick();
+        return;
+      }
       if (raycaster.intersectObject(screenHole, false).length > 0) {
         lastHoverEnterRef.current = Date.now();
         hasEnteredMonitorRef.current = true;
@@ -527,20 +573,10 @@ export function WorkspaceScene() {
         );
         return;
       }
-      if (
-        rearWall.visible &&
-        wallArtLeftMesh &&
-        raycaster.intersectObject(wallArtLeftMesh, false).length > 0
-      ) {
-        setCameraMode("posterLeft");
-        return;
-      }
-      if (
-        rearWall.visible &&
-        wallArtRightMesh &&
-        raycaster.intersectObject(wallArtRightMesh, false).length > 0
-      ) {
-        setCameraMode("posterRight");
+      const poster = hitPoster();
+      if (poster) {
+        activePoster = poster;
+        setCameraMode("poster");
       }
     };
     const setHoverPill = (label: string | null, clientX = 0, clientY = 0) => {
@@ -591,6 +627,11 @@ export function WorkspaceScene() {
         -((e.clientY - rect.top) / rect.height) * 2 + 1
       );
       raycaster.setFromCamera(ndc, camera);
+      if (companion.hit(raycaster.ray)) {
+        document.body.style.cursor = "pointer";
+        setHoverPill("Mita", e.clientX, e.clientY);
+        return;
+      }
       if (
         raycaster.intersectObject(leftCurtainPanel, true).length > 0 ||
         raycaster.intersectObject(rightCurtainPanel, true).length > 0
@@ -614,11 +655,7 @@ export function WorkspaceScene() {
         );
         return;
       }
-      if (
-        rearWall.visible &&
-        ((wallArtLeftMesh && raycaster.intersectObject(wallArtLeftMesh, false).length > 0) ||
-          (wallArtRightMesh && raycaster.intersectObject(wallArtRightMesh, false).length > 0))
-      ) {
+      if (hitPoster()) {
         document.body.style.cursor = "pointer";
         setHoverPill(locale === "vi" ? "Xem" : "View", e.clientX, e.clientY);
         return;
@@ -757,12 +794,17 @@ export function WorkspaceScene() {
 
     const leftPoster = createWallPoster(0.82, 1.085, -1.18, 3.39);
     const rightPoster = createWallPoster(1.21, 0.9075, 1.18, 3.39);
-    const posterL = focusScreen(camera, leftPoster.art),
-      posterR = focusScreen(camera, rightPoster.art);
-    const { pos: posterLeftCamPos, target: posterLeftTarget } = posterL;
-    const { pos: posterRightCamPos, target: posterRightTarget } = posterR;
-    wallArtLeftMesh = leftPoster.art;
-    wallArtRightMesh = rightPoster.art;
+    const posters = [leftPoster.art, rightPoster.art, ...furniture.photos].map((art) => ({
+      art,
+      view: focusScreen(camera, art, 0.77),
+      onRearWall: !!rearWall.getObjectById(art.id),
+    }));
+    let activePoster = posters[0];
+    function hitPoster() {
+      return posters.find(({ art, onRearWall }) =>
+        (rearWall.visible || !onRearWall) && raycaster.intersectObject(art, false).length > 0
+      );
+    }
     const wallArtLeftMat = leftPoster.artMat;
     const wallArtRightMat = rightPoster.artMat;
 
@@ -2044,18 +2086,29 @@ export function WorkspaceScene() {
       cssRenderer.setSize(w, h);
       monitorView.resize();
       laptopView.resize();
-      posterL.resize();
-      posterR.resize();
+      posters.forEach(({ view }) => view.resize());
       tour.resize(cameraModeRef.current === "room" && !returningToRoomRef.current);
       markCssDirty();
     };
     window.addEventListener("resize", handleResize);
 
     // Keyboard navigation: WASD / Arrows to pan in room mode, ESC to close drawers or exit focus
-    const keysPressed = new Set<string>();
+    const keysPressed = keysRef.current;
+    const directions: Record<string, string> = {
+      KeyW: "w", KeyA: "a", KeyS: "s", KeyD: "d", ArrowUp: "arrowup",
+      ArrowDown: "arrowdown", ArrowLeft: "arrowleft", ArrowRight: "arrowright",
+    };
+    const resetInput = () => {
+      stopMoving();
+      if (isDraggingCurtain) {
+        isDraggingCurtain = false;
+        document.body.style.cursor = "";
+      }
+    };
     const onKeyDown = (e: KeyboardEvent) => {
-      const tag = document.activeElement?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA") return;
+      if (e.defaultPrevented || e.isComposing || document.activeElement?.closest(
+        'input,textarea,select,[contenteditable="true"],dialog,[data-dev-studio="true"]'
+      )) return;
 
       if (e.key === "Escape") {
         if (cameraModeRef.current !== "room") {
@@ -2065,14 +2118,16 @@ export function WorkspaceScene() {
         return;
       }
 
-      const k = e.key.toLowerCase();
-      if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) {
-        stopTour();
-        keysPressed.add(k);
-      }
+      const key = directions[e.code];
+      if (!key || cameraModeRef.current !== "room" || blockNavigation.current ||
+          isLoadingRef.current || document.hidden || e.ctrlKey || e.metaKey || e.altKey) return;
+      e.preventDefault();
+      if (e.repeat) return;
+      stopTour();
+      keysPressed.add(key);
     };
     const onKeyUp = (e: KeyboardEvent) => {
-      keysPressed.delete(e.key.toLowerCase());
+      keysPressed.delete(directions[e.code]);
     };
     const onTodoExit = (event: MessageEvent) => {
       if (event.origin !== window.location.origin || event.data !== "miku-todo:exit-screen") return;
@@ -2085,7 +2140,11 @@ export function WorkspaceScene() {
     };
     window.addEventListener("message", onTodoExit);
     window.addEventListener("keydown", onKeyDown);
-    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("keyup", onKeyUp, true);
+    window.addEventListener("blur", resetInput);
+    window.addEventListener("pagehide", resetInput);
+    document.addEventListener("visibilitychange", resetInput);
+    document.addEventListener("focusin", stopMoving);
 
     let rafId = 0;
     const clock = new THREE.Timer();
@@ -2116,14 +2175,18 @@ export function WorkspaceScene() {
       clock.update();
       const elapsed = clock.getElapsed();
       const cfg = rigConfigRef.current;
+      if (photoSources !== cfg.roomPhotos) {
+        photoSources = cfg.roomPhotos;
+        gallery.update(photoSources);
+      }
 
       // Live-update wall posters when edited in Dev Studio (supports static images + animated GIFs)
-      const nextLeftUrl = cfg.wallPosterLeft || "/images/hero/pic2.jpg";
+      const nextLeftUrl = cfg.wallPosterLeft || "/images/hero/TheMoneyCat.jpg";
       if (nextLeftUrl !== activeWallLeftUrl) {
         activeWallLeftUrl = nextLeftUrl;
         applyWallPosterAsset(nextLeftUrl, "left");
       }
-      const nextRightUrl = cfg.wallPosterRight || "/images/hero/pic1.jpg";
+      const nextRightUrl = cfg.wallPosterRight || "/images/hero/CoffeeCat.jpg";
       if (nextRightUrl !== activeWallRightUrl) {
         activeWallRightUrl = nextRightUrl;
         applyWallPosterAsset(nextRightUrl, "right");
@@ -2310,15 +2373,10 @@ export function WorkspaceScene() {
           if (!isMobileViewRef.current) focusedDisplay = mode === "monitor" ? main : secondary;
         }
         camera.lookAt(controls.target);
-      } else if (mode === "posterLeft") {
+      } else if (mode === "poster") {
         controls.enabled = false;
-        camera.position.lerp(posterLeftCamPos, focusRate);
-        controls.target.lerp(posterLeftTarget, focusRate);
-        camera.lookAt(controls.target);
-      } else if (mode === "posterRight") {
-        controls.enabled = false;
-        camera.position.lerp(posterRightCamPos, focusRate);
-        controls.target.lerp(posterRightTarget, focusRate);
+        camera.position.lerp(activePoster.view.pos, focusRate);
+        controls.target.lerp(activePoster.view.target, focusRate);
         camera.lookAt(controls.target);
       } else if (!isLoadingRef.current && tour.step()) {
         controls.enabled = true;
@@ -2414,10 +2472,21 @@ export function WorkspaceScene() {
       }
       fairyLights.visible = front && !cfg.newYearEvent;
       // Keep laptop display rendered in crisp WebGL when in room mode (eliminates CSS3D near/oblique clipping)
-      const nextLaptopWpUrl = cfg.laptopWallpaper || "/images/screen/laptop_screen.jpg";
+      const video = laptopVideo.current;
+      if (liveTexture && liveTexture.image !== video) {
+        liveTexture.dispose();
+        liveTexture = null;
+        lastLaptopCssMode = null;
+      }
+      if (!liveTexture && video && video.readyState >= 2) {
+        liveTexture = new THREE.VideoTexture(video);
+        liveTexture.colorSpace = THREE.SRGBColorSpace;
+        lastLaptopCssMode = null;
+      }
+      const { animatedImage, poster: nextLaptopWpUrl, react } = laptopDisplay.current;
       if (nextLaptopWpUrl !== activeLaptopWallpaperUrl) {
         activeLaptopWallpaperUrl = nextLaptopWpUrl;
-        textureLoader.load(nextLaptopWpUrl, (tex) => {
+        wallpaperLoader.load(nextLaptopWpUrl, (tex) => {
           if (nextLaptopWpUrl !== activeLaptopWallpaperUrl) {
             tex.dispose();
             return;
@@ -2433,7 +2502,7 @@ export function WorkspaceScene() {
           lastLaptopCssMode = null;
         });
       }
-      const showLaptopCss = mode === "laptop";
+      const showLaptopCss = mode === "laptop" || (animatedImage && !reduceMotion.matches);
       if (isMobileViewRef.current && (mode === "laptop" || mode === "monitor")) {
         focusedDisplay = mode === "laptop" ? secondary : main;
       }
@@ -2452,12 +2521,28 @@ export function WorkspaceScene() {
         } else {
           mat.blending = THREE.NormalBlending;
           mat.opacity = 1;
-          mat.map = laptopWallpaperTex;
-          mat.color.setHex(laptopWallpaperTex ? 0xffffff : 0x0b0e1d);
+          mat.map = liveTexture ?? laptopWallpaperTex;
+          mat.color.setHex(mat.map ? 0xffffff : 0x0b0e1d);
         }
         mat.needsUpdate = true;
       }
 
+      if (lastWallpaper !== cfg.laptopWallpaper) {
+        lastWallpaper = cfg.laptopWallpaper;
+        fadeStart = elapsed;
+      }
+      if (!showLaptopCss && laptopScreenHole && fadeStart >= 0) {
+        const mat = laptopScreenHole.material as THREE.MeshBasicMaterial;
+        const value = reduceMotion.matches || !cfg.laptopEgg.fade ? 1 : THREE.MathUtils.smoothstep(elapsed - fadeStart, 0, 0.32);
+        if (mat.map) mat.color.setScalar(value);
+        if (value === 1) fadeStart = -1;
+      }
+      companion.step(
+        clock.getDelta(),
+        mode === "room",
+        camera.position.distanceToSquared(roomCamPos) < 0.1 && roomTarget.z < 0,
+        !isLoadingRef.current && react && readyWallpaper.current === cfg.laptopWallpaper
+      );
       frameTick++;
       const settledInScreen =
         (mode === "monitor" && camera.position.distanceToSquared(monitorCamPos) < 0.002) ||
@@ -2493,7 +2578,12 @@ export function WorkspaceScene() {
       webglRenderer.domElement.removeEventListener("wheel", stopTour, true);
       window.removeEventListener("message", onTodoExit);
       window.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("keyup", onKeyUp, true);
+      window.removeEventListener("blur", resetInput);
+      window.removeEventListener("pagehide", resetInput);
+      document.removeEventListener("visibilitychange", resetInput);
+      document.removeEventListener("focusin", stopMoving);
+      resetInput();
       window.removeEventListener("resize", handleResize);
       webglRenderer.domElement.removeEventListener("pointermove", onCanvasPointerMove);
       webglRenderer.domElement.removeEventListener("pointerleave", onCanvasPointerLeave);
@@ -2502,10 +2592,14 @@ export function WorkspaceScene() {
       cssRenderer.domElement.removeEventListener("scroll", resetCssScroll);
       cancelAnimationFrame(rafId);
       clock.dispose();
+      companion.dispose();
       dracoLoader.dispose();
       controls.dispose();
       pmremGenerator.dispose();
       envTarget.dispose();
+      gallery.dispose();
+      activeLaptopWallpaperUrl = "";
+      liveTexture?.dispose();
       laptopWallpaperTex?.dispose();
       wallGifFrames.left.forEach((t) => t.dispose());
       wallGifFrames.right.forEach((t) => t.dispose());
@@ -2543,7 +2637,7 @@ export function WorkspaceScene() {
         container.removeChild(cssRenderer.domElement);
       }
     };
-  }, [locale]);
+  }, [locale, stopMoving]);
 
   const activePhase: TimeOfDay = timeMode === "auto" ? autoPhase : timeMode;
 
@@ -2613,6 +2707,7 @@ export function WorkspaceScene() {
             locale={locale}
             mobileMode={isMobileView && cameraMode === "monitor"}
             deviceLabel="IKKUN.OS"
+            wallpaperActive={!isLoading && (cameraMode === "room" || cameraMode === "monitor")}
             isFocused={cameraMode === "monitor"}
             rigConfig={rigConfig}
             onFocusMonitor={() => setCameraMode("monitor")}
@@ -2624,16 +2719,22 @@ export function WorkspaceScene() {
           osContainer
         )}
 
-      {laptopOsContainer &&
+      {laptopOsContainer && scheduleReady &&
         createPortal(
           <IkkunOS
             locale={locale}
             variant="laptop"
             mobileMode={isMobileView && cameraMode === "laptop"}
             deviceLabel="NITRO V15"
+            videoRef={laptopVideo}
+            wallpaperActive={!isLoading && (cameraMode === "room" || cameraMode === "laptop")}
             isFocused={cameraMode === "laptop"}
             autoStartMusic={!isLoading}
-            rigConfig={rigConfig}
+            rigConfig={laptopConfig}
+            onWallpaperResult={(ok) => {
+              readyWallpaper.current = ok ? laptopConfig.laptopWallpaper : "";
+              if (!ok && secret) setFailedSecret(rigConfig.secretWallpaper);
+            }}
             onFocusMonitor={() => setCameraMode("laptop")}
             onToggleLocale={() => {
               const nextLocale = locale === "en" ? "vi" : "en";
@@ -2711,7 +2812,7 @@ export function WorkspaceScene() {
       )}
 
       {/* Top HUD Controls (moves to left when zoomed into a screen so top-right window buttons are never blocked) */}
-      {!isLoading && !(isMobileView && cameraMode !== "room") && (
+      {!isLoading && !(isMobileView && (cameraMode === "monitor" || cameraMode === "laptop")) && (
         <div
           data-workspace-hud="true"
           className={`pointer-events-none fixed top-0 inset-x-0 z-30 p-4 sm:p-6 flex items-center gap-3 ${
@@ -2746,6 +2847,19 @@ export function WorkspaceScene() {
                   </button>
                 );
               })}
+              {mita && (
+                <MitaPanel
+                  controller={mita}
+                  locale={locale}
+                  phase={activePhase}
+                  newYear={!!rigConfig.newYearEvent}
+                  christmas={rigConfig.christmasEvent}
+                  showRoom={() => {
+                    returningToRoomRef.current = false;
+                    viewActions.current?.go("wide");
+                  }}
+                />
+              )}
             </div>
           )}
           <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-2">
@@ -2760,7 +2874,9 @@ export function WorkspaceScene() {
                 className="inline-flex items-center gap-1.5 rounded-full glass-panel hover:border-lavender/45 px-3.5 py-2 font-mono text-xs text-light cursor-pointer"
               >
                 <ArrowLeft className="h-3.5 w-3.5 text-spectral" />
-                <span>{locale === "vi" ? "Thoát màn hình" : "Exit Screen"}</span>
+                <span>{cameraMode === "poster"
+                  ? locale === "vi" ? "Về phòng" : "Back to room"
+                  : locale === "vi" ? "Thoát màn hình" : "Exit Screen"}</span>
               </button>
             )}
             <button
@@ -2780,7 +2896,8 @@ export function WorkspaceScene() {
               ) : (
                 <Moon className="h-3.5 w-3.5 text-spectral" />
               )}
-              <span>{timeOfDayLabel}</span>
+              <span className="hidden min-[440px]:inline">{timeOfDayLabel}</span>
+              <span className="min-[440px]:hidden">{phaseText}</span>
             </button>
 
             <div className="relative" onMouseLeave={() => setVolumeOpen(false)}>
@@ -2831,7 +2948,7 @@ export function WorkspaceScene() {
             {IS_DEV_MODE && (
               <button
                 type="button"
-                onClick={() => setDevOpen((p) => !p)}
+                onClick={() => { egg.setPreview("auto"); setDevOpen((p) => !p); }}
                 className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 font-mono text-xs uppercase tracking-wider transition-all cursor-pointer ${
                   devOpen
                     ? "bg-spectral/25 text-spectral border border-spectral/50"
@@ -2846,8 +2963,17 @@ export function WorkspaceScene() {
         </div>
       )}
 
+      {mitaLine && secret && cameraMode === "room" && (
+        <div role="status" className={`pointer-events-none fixed ${isMobileView ? "bottom-48" : "bottom-24"} left-1/2 -translate-x-1/2 z-30 rounded-2xl bg-[#111426]/90 px-5 py-3 text-sm text-white w-max max-w-[90vw]`}>
+          <b className="text-pink-200">Mita</b>　{locale === "vi" ? "Ơ… Cậu cũng nhìn thấy nó à?" : "Oh… Did you see that too?"}
+        </div>
+      )}
       {IS_DEV_MODE && devOpen && (
         <DevStudioDrawer
+          preview={egg.preview}
+          slot={egg.slot}
+          secretFailed={failedSecret === rigConfig.secretWallpaper}
+          setPreview={(mode) => { setFailedSecret(""); egg.setPreview(mode); }}
           locale={locale}
           rigConfig={rigConfig}
           onUpdateRig={updateRig}
@@ -2882,13 +3008,6 @@ export function WorkspaceScene() {
             }
             mobileJoystickRef.current = { x: dx / maxR, y: -dy / maxR };
           };
-          const resetJoystick = () => {
-            joystickPointerIdRef.current = null;
-            mobileJoystickRef.current = { x: 0, y: 0 };
-            if (joystickKnobRef.current) {
-              joystickKnobRef.current.style.transform = "translate(0px, 0px)";
-            }
-          };
           return (
             <div
               ref={joystickBaseRef}
@@ -2897,6 +3016,7 @@ export function WorkspaceScene() {
               aria-label={locale === "vi" ? "Joystick di chuyển" : "Movement Joystick"}
               onPointerDown={(e) => {
                 e.stopPropagation();
+                if (joystickPointerIdRef.current !== null || blockNavigation.current) return;
                 e.currentTarget.setPointerCapture(e.pointerId);
                 viewActions.current?.cancel();
                 returningToRoomRef.current = false;

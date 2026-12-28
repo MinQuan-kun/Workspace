@@ -27,9 +27,9 @@ export function group(parent: T.Object3D, x = 0, y = 0, z = 0) {
   parent.add(g);
   return g;
 }
-export function shape(
+export function shape<G extends T.BufferGeometry>(
   parent: T.Object3D,
-  geometry: T.BufferGeometry,
+  geometry: G,
   mat: Surface,
   x: number,
   y: number,
@@ -134,6 +134,7 @@ export function softShadow(
   const m = panel(parent, tex, x, y + 0.003, z, w, d);
   m.rotation.x = -Math.PI / 2;
   m.material.opacity = opacity;
+  return m;
 }
 // Bake opaque static parts with a common finish into one draw per material.
 export function batchStatic(root: T.Group) {

@@ -3,13 +3,13 @@ import type { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js
 import { back, left, unit } from "./roomKit";
 export type RoomView = "wide" | "desk";
 const V = T.Vector3;
-export function focusScreen(camera: T.PerspectiveCamera, screen: T.Mesh<T.PlaneGeometry>) {
+export function focusScreen(camera: T.PerspectiveCamera, screen: T.Mesh<T.PlaneGeometry>, fill = 0.89) {
   const target = screen.getWorldPosition(new V()),
     pos = new V();
   function resize() {
     const { width, height } = screen.geometry.parameters;
     const distance =
-      Math.max(width / camera.aspect, height) / (1.78 * Math.tan((camera.fov * Math.PI) / 360));
+      Math.max(width / camera.aspect, height) / (2 * fill * Math.tan((camera.fov * Math.PI) / 360));
     pos.copy(target).addScaledVector(screen.getWorldDirection(new V()), distance);
   }
   resize();
@@ -22,6 +22,7 @@ export function roomCamera(
 ) {
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   let view: RoomView = "desk",
+    manual = false,
     intro = true,
     started = false,
     fromTime = 0,
@@ -73,6 +74,7 @@ export function roomCamera(
   }
   function go(next: RoomView, opening = false) {
     intro = false;
+    manual = false;
     view = next;
     select(opening && !reduced.matches ? "wide" : view);
     frame(view);
@@ -85,13 +87,14 @@ export function roomCamera(
   }
   function cancel() {
     intro = false;
+    manual = true;
     duration = 0;
     select(null);
   }
   function resize(reframe = true) {
     frame(intro && !reduced.matches ? "wide" : view);
     if (duration) endOrbit.setFromVector3(new V().subVectors(eye, look));
-    else if (reframe) snap();
+    else if (reframe && !manual) snap();
   }
   function step() {
     if (!started) {
@@ -117,5 +120,9 @@ export function roomCamera(
     return true;
   }
   resize();
-  return { go, cancel, resize, step, eye, look, restoreSelection: () => select(view) };
+  function restoreSelection() {
+    manual = false;
+    select(view);
+  }
+  return { go, cancel, resize, step, eye, look, restoreSelection };
 }

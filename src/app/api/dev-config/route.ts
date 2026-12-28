@@ -180,12 +180,13 @@ export async function POST(req: Request) {
             : folder === "music"
               ? "music"
               : "screen";
-      const match = dataUrl.match(
-        /^data:image\/([a-zA-Z0-9+.-]+);base64,(.+)$/
-      );
-      if (!match) {
+      const video = folder === "screen" && dataUrl.startsWith("data:video/");
+      const match = video
+        ? dataUrl.match(/^data:video\/(mp4|webm);base64,([a-zA-Z0-9+/=]+)$/)
+        : dataUrl.match(/^data:image\/([a-zA-Z0-9+.-]+);base64,(.+)$/);
+      if (!match || (video && !safeName.toLowerCase().endsWith("." + match[1]))) {
         return NextResponse.json(
-          { error: "Invalid image data" },
+          { error: "Invalid image or video data" },
           { status: 400 }
         );
       }

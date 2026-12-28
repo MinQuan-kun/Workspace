@@ -27,14 +27,26 @@ export interface BuiltinAppOverride {
   repoUrl?: string;
 }
 
+export interface LaptopEgg {
+  enabled: boolean;
+  trigger: "visit" | "time" | "combined";
+  probability: number;
+  minutes: number;
+  react: boolean;
+  fade: boolean;
+}
+
 export interface WorkspaceConfig {
   accentColor: string;
   christmasEvent: boolean;
   newYearEvent?: boolean;
   mainWallpaper: string;
   laptopWallpaper: string;
+  secretWallpaper: string;
+  laptopEgg: LaptopEgg;
   wallPosterLeft: string;
   wallPosterRight: string;
+  roomPhotos?: string[];
   musicPlaylist: MusicTrackConfig[];
   hiddenApps: string[];
   appIcons: Record<string, string>;
@@ -65,6 +77,15 @@ export const ACCENT_PRESETS = [
 ];
 
 export const RIG_STORAGE_KEY = "ikkun-3d-sound-v1";
+
+export const liveWallpapers = ["/images/screen/moon-gate.mp4", "/images/screen/last-train.mp4"];
+export const mitaWallpapers = ["/images/screen/mita-menu.mp4", "/images/screen/mita-crazy.mp4"];
+export const isVideo = (src: string) => /\.(mp4|webm|m4v)(?:[?#]|$)/i.test(src);
+export function wallpaperPoster(src: string, laptop: boolean) {
+  if (mitaWallpapers.includes(src)) return src.replace(/\.mp4$/, ".jpg");
+  if (liveWallpapers.includes(src)) return src.replace(/\.mp4$/, ".png");
+  return laptop ? "/images/screen/laptop_screen.jpg" : "/images/screen/main_screen.jpg";
+}
 
 // Only true in `npm run dev` (never shown on production builds)
 export const IS_DEV_MODE = process.env.NODE_ENV === "development";

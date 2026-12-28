@@ -6,6 +6,7 @@ import {
   deskY,
   finish,
   group,
+  left,
   oakTexture,
   oval,
   paint,
@@ -217,7 +218,7 @@ function bedsideGallery(root: T.Group, wood: T.Material) {
   frame.rotation.x = -0.111;
   box(frame, navy, 0, 0, 0, 1.814, 1.056, 0.065, 0.017);
   box(frame, white, 0, 0, 0.031, 1.752, 0.99, 0.014);
-  panel(frame, print, 0, 0, 0.04, 1.647, 0.865);
+  const headboard = panel(frame, print, 0, 0, 0.04, 1.647, 0.865);
   planter(ledge, -0.856, 0.041, 0.021, 0.944);
   for (let i = 0; i < 3; i++) {
     const x = -0.856 + i * 0.094 - 0.094,
@@ -244,6 +245,7 @@ function bedsideGallery(root: T.Group, wood: T.Material) {
         0.019
       ).rotation.z = j % 2 ? 0.52 : -0.56;
   }
+  return { headboard, print };
 }
 function bed(root: T.Group, wood: T.Material) {
   const b = group(root, -3.435, 0, 1.12);
@@ -464,8 +466,20 @@ export function furnish(scene: T.Scene, rearWall: T.Group) {
   desk(root, wood);
   bed(root, wood);
   const gallery = group(rearWall);
-  bedsideGallery(gallery, wood);
+  const { headboard, print } = bedsideGallery(gallery, wood);
   batchStatic(gallery);
+  // The two window jambs leave room for a sketch and a staggered pair of prints.
+  const wall = group(scene, left + 0.039, 0, 0);
+  wall.rotation.y = Math.PI / 2;
+  function picture(z: number, y: number, w: number, h: number, trim: T.Material | string) {
+    const mount = group(wall, -z, y, 0);
+    box(mount, trim, 0, 0, 0, w + .17, h + .17, .075, .015);
+    box(mount, white, 0, 0, .038, w + .093, h + .093, .009);
+    return panel(mount, print, 0, 0, .044, w, h);
+  }
+  const photos = [headboard, picture(-.36, 3.35, .93, .93, wood),
+    picture(5.58, 4.02, 1.48, .84, navy), picture(5.33, 2.67, .83, 1.08, wood)];
+  batchStatic(wall);
   shelf(root, wood);
   const rug = paint(1024, 900, (c) => {
     c.fillStyle = "#6d86a0";
@@ -485,7 +499,7 @@ export function furnish(scene: T.Scene, rearWall: T.Group) {
   box(root, finish("#ffffff", 1, 0, rug), 0.243, 0.014, 2.646, 4.137, 0.028, 3.676, 0.014);
   softShadow(root, -0.61, 0.029, 1.54, 2.38, 2.07, 0.61);
   batchStatic(root);
-  return wallClock(rearWall, wood);
+  return { dial: wallClock(rearWall, wood), photos, print };
 }
 
 export function placeChair(scene: T.Scene, chair: T.Group) {
