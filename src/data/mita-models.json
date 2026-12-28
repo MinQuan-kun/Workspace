@@ -3,16 +3,48 @@
     "version": "c9f793b8bbbb",
     "size": 1952248
   },
+  "mita-lite": {
+    "version": "5d27338d72f9",
+    "size": 888156
+  },
   "mita-sleep": {
     "version": "2b09b1f3092d",
     "size": 1515456
+  },
+  "mita-sleep-lite": {
+    "version": "4e6593076a8c",
+    "size": 751224
   },
   "chibi": {
     "version": "6526e893efa1",
     "size": 616872
   },
+  "chibi-lite": {
+    "version": "2b4c7248403d",
+    "size": 263968
+  },
   "chibi-sleep": {
     "version": "e85a7f2c6733",
     "size": 973424
+  },
+  "chibi-sleep-lite": {
+    "version": "fcb77c454d0f",
+    "size": 450072
+  },
+  "long": {
+    "version": "87c9fb9d666b",
+    "size": 1868336
+  },
+  "long-lite": {
+    "version": "11feb8a9c27c",
+    "size": 821664
+  },
+  "long-sleep": {
+    "version": "edeb78449173",
+    "size": 1506100
+  },
+  "long-sleep-lite": {
+    "version": "238413a76e7d",
+    "size": 629768
   }
 }

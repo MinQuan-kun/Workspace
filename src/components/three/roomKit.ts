@@ -146,12 +146,14 @@ export function batchStatic(root: T.Group) {
       !(o instanceof T.Mesh) ||
       !(o.material instanceof T.MeshStandardMaterial) ||
       o.material.transparent ||
-      o.material.map ||
+      o.material.vertexColors ||
       o.material.emissive.getHex() ||
       o instanceof T.InstancedMesh
     )
       return;
-    const key = [o.material.roughness, o.material.metalness, o.material.side].join("/");
+    const materialKey = o.material.map ? o.material.uuid :
+      [o.material.roughness, o.material.metalness, o.material.side].join("/");
+    const key = [materialKey, o.castShadow, o.receiveShadow].join("/");
     if (!bins.has(key)) bins.set(key, []);
     bins.get(key)!.push(o);
   });
@@ -170,7 +172,9 @@ export function batchStatic(root: T.Group) {
     mat.vertexColors = true;
     const merged = mergeGeometries(geometries);
     if (merged) {
-      shape(root, merged, mat, 0, 0, 0);
+      const mesh = shape(root, merged, mat, 0, 0, 0);
+      mesh.castShadow = parts[0].castShadow;
+      mesh.receiveShadow = parts[0].receiveShadow;
       parts.forEach((m) => {
         m.removeFromParent();
         m.geometry.dispose();

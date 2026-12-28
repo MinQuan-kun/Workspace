@@ -14,6 +14,7 @@ import {
   ArrowLeft,
   Monitor,
   House,
+  Leaf,
   Moon,
   Sliders,
   Sun,
@@ -44,7 +45,8 @@ import { createShell } from "./roomShell";
 import { createMita } from "./mita";
 import { MitaPanel } from "./MitaPanel";
 import { useLaptopEgg } from "./useLaptopEgg";
-import { roomPhotos } from "./roomPhotos";
+import { roomImageUrl, roomPhotos } from "./roomPhotos";
+import { initialLite, qualityKey, roomPerformance } from "./roomPerformance";
 import { soundEngine } from "@/components/three/soundEngine";
 
 type CameraMode = "room" | "monitor" | "laptop" | "poster";
@@ -98,6 +100,16 @@ export function WorkspaceScene() {
   const [timeMode, setTimeMode] = useState<TimeMode>("auto");
   const [autoPhase, setAutoPhase] = useState<TimeOfDay>(() => getUtc7TimeWeights().phase);
   const [isMobileView, setIsMobileView] = useState(false);
+  const [lite, setLite] = useState(false);
+  const liteRef = useRef(false);
+  const liteLabel = locale === "vi" ? "Chế độ nhẹ" : "Lite mode";
+  function toggleLite() {
+    liteRef.current = !lite;
+    setLite(!lite);
+    try {
+      localStorage.setItem(qualityKey, !lite ? "on" : "off");
+    } catch {}
+  }
   const [volumeOpen, setVolumeOpen] = useState(false);
   const [rigConfig, setRigConfig] = useState<RigConfig>(DEFAULT_RIG_CONFIG);
   const [devOpen, setDevOpen] = useState(false);
@@ -299,18 +311,21 @@ export function WorkspaceScene() {
     scene.fog = new THREE.FogExp2("#131c31", 0.012);
 
     const isMobile = detectMobileDevice();
+    const compact = initialLite(isMobile);
+    liteRef.current = compact;
+    setLite(compact);
     const aspect = width / Math.max(1, height);
     const camera = new THREE.PerspectiveCamera(isMobile ? 52 : 42, aspect, 0.035, 90);
     const DESK_TOP_Y = deskY;
 
     const webglRenderer = new THREE.WebGLRenderer({
-      antialias: true,
+      antialias: !compact,
       alpha: true,
       powerPreference: "high-performance",
     });
     webglRenderer.setClearColor(0x000000, 0);
     webglRenderer.setSize(width, height);
-    webglRenderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.25 : 1.5));
+    const budget = roomPerformance(webglRenderer, isMobile, compact);
     webglRenderer.shadowMap.enabled = true;
     webglRenderer.shadowMap.type = THREE.PCFShadowMap;
     webglRenderer.shadowMap.autoUpdate = false;
@@ -328,7 +343,7 @@ export function WorkspaceScene() {
 
     const pmremGenerator = new THREE.PMREMGenerator(webglRenderer);
     const environment = new RoomEnvironment();
-    const envTarget = pmremGenerator.fromScene(environment, 0.04);
+    const envTarget = pmremGenerator.fromScene(environment, 0.04, 0.1, 100, { size: compact ? 64 : 256 });
     environment.dispose();
     const envTexture = envTarget.texture;
     scene.environment = envTexture;
@@ -374,12 +389,12 @@ export function WorkspaceScene() {
       rightCurtainPanel,
       updateCurtainVisuals,
     } = shell;
-    const updateLights = roomLighting(scene, isMobile, shell);
+    const updateLights = roomLighting(scene, isMobile || compact, shell);
     let curtainOpenTarget = 0.82,
       curtainOpenCurrent = 0.82;
     const furniture = furnish(scene, rearWall);
     const { dial } = furniture;
-    const gallery = roomPhotos(furniture);
+    const gallery = roomPhotos(furniture, compact);
     let photoSources = rigConfigRef.current.roomPhotos;
     gallery.update(photoSources);
     // LoadingManager tracks ALL glTF models + textures before hiding Loading3DScreen
@@ -712,7 +727,7 @@ export function WorkspaceScene() {
     cssRenderer.domElement.addEventListener("pointerup", onCssPointerUp);
     window.addEventListener("pointerup", onWindowPointerUp);
 
-    const maxAniso = Math.min(16, webglRenderer.capabilities.getMaxAnisotropy() || 8);
+    const maxAniso = Math.min(compact ? 2 : 16, webglRenderer.capabilities.getMaxAnisotropy() || 8);
     const isGifUrl = (url: string) =>
       url.toLowerCase().split("?")[0].endsWith(".gif") || url.startsWith("data:image/gif");
 
@@ -762,7 +777,7 @@ export function WorkspaceScene() {
     };
 
     const loadWallPosterTex = (url: string) => {
-      const tex = textureLoader.load(url);
+      const tex = textureLoader.load(roomImageUrl(url, compact));
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = maxAniso;
       tex.minFilter = THREE.LinearMipmapLinearFilter;
@@ -852,6 +867,10 @@ export function WorkspaceScene() {
     const gltfLoader = new GLTFLoader(loadingManager);
     gltfLoader.setDRACOLoader(dracoLoader);
 
+    gltfLoader.load("/models/mita/figure.glb", ({ scene: figure }) => {
+      furniture.figureMount.add(figure);
+    });
+
     // Load 3D Alarm Clock Model
     gltfLoader.load(
       "/models/alarm-clock.glb",
@@ -895,8 +914,10 @@ export function WorkspaceScene() {
       }
     );
 
-    // Load Real 3D Christmas Tree
-    gltfLoader.load(
+    // Dev Studio can switch events without reloading the room.
+    const loadChristmas = IS_DEV_MODE || rigConfigRef.current.christmasEvent;
+    const loadNewYear = IS_DEV_MODE || rigConfigRef.current.newYearEvent;
+    if (loadChristmas) gltfLoader.load(
       "/models/christmas-tree.glb",
       (gltf) => {
         const treeModel = gltf.scene;
@@ -1059,7 +1080,7 @@ export function WorkspaceScene() {
     );
 
     // Load Real 3D Christmas Decorations (Santa, Snowman, Bow, Stocking, Candy Cane, Baubles)
-    gltfLoader.load(
+    if (loadChristmas) gltfLoader.load(
       "/models/christmas-decor.glb",
       (gltf) => {
         const decorRoot = gltf.scene;
@@ -1452,6 +1473,7 @@ export function WorkspaceScene() {
 
     // SPECIAL EVENT: CHRISTMAS / NOEL DECORATIONS (Real 3D glTF Models, toggleable via "Event: Noel")
     const christmasGroup = new THREE.Group();
+    christmasGroup.visible = rigConfigRef.current.christmasEvent;
     scene.add(christmasGroup);
 
     // 1. Real 3D Christmas Tree (positioned cleanly to the right of the desk without clipping)
@@ -1555,7 +1577,7 @@ export function WorkspaceScene() {
 
     // 1. Festive "HAPPY NEW YEAR 2027" + Live Countdown Back-Wall Board
     const yearArt = new Image();
-    yearArt.src = "/images/new-year/year.png";
+    if (loadNewYear) yearArt.src = "/images/new-year/year.png";
     const nyBannerCanvas = document.createElement("canvas");
     nyBannerCanvas.width = 1024;
     nyBannerCanvas.height = 256;
@@ -1646,7 +1668,7 @@ export function WorkspaceScene() {
       return lPivot;
     });
 
-    gltfLoader.load(
+    if (loadNewYear) gltfLoader.load(
       "/models/newyear-lantern.glb",
       (gltf) => {
         // Paper lanterns glow through the centre, with dimmer edges and horizontal ribs.
@@ -1930,7 +1952,7 @@ export function WorkspaceScene() {
     const fwSpriteTex = new THREE.CanvasTexture(fwSpriteCanvas);
     fwSpriteTex.colorSpace = THREE.SRGBColorSpace;
 
-    const blossomTree = createBlossomTree(fwSpriteTex);
+    const blossomTree = createBlossomTree(fwSpriteTex, compact);
     blossomTree.position.set(4.029, 0, 1.482);
     newYearGroup.add(blossomTree);
     for (const pivot of lanternPivots) {
@@ -2083,6 +2105,7 @@ export function WorkspaceScene() {
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       webglRenderer.setSize(w, h);
+      budget.resize();
       cssRenderer.setSize(w, h);
       monitorView.resize();
       laptopView.resize();
@@ -2164,14 +2187,18 @@ export function WorkspaceScene() {
     };
 
     const animate = () => {
-      if (document.hidden) {
-        rafId = requestAnimationFrame(animate);
+      rafId = requestAnimationFrame(animate);
+      const mode = cameraModeRef.current;
+      const light = liteRef.current;
+      // Mobile OS covers the canvas. Leave its last frame intact until exit or resize.
+      const inMobileOS = isMobileViewRef.current && lastMobile && !cssDirty &&
+        ((mode === "monitor" && lastDisplay === main) || (mode === "laptop" && lastDisplay === secondary));
+      if (document.hidden || (isLoadingRef.current && firstFrameAfterLoad) || inMobileOS) {
+        clock.reset();
+        budget.reset();
         return;
       }
-      if (isLoadingRef.current && firstFrameAfterLoad) {
-        rafId = requestAnimationFrame(animate);
-        return;
-      }
+      if (!budget.tick(performance.now(), light, mode === "room" && !isLoadingRef.current)) return;
       clock.update();
       const elapsed = clock.getElapsed();
       const cfg = rigConfigRef.current;
@@ -2263,7 +2290,9 @@ export function WorkspaceScene() {
         }
         nySparkGeo.attributes.position.needsUpdate = true;
 
-        nyFireworks.forEach((fw) => {
+        nyFireworks.forEach((fw, index) => {
+          fw.pts.visible = !light || index % 2 === 0;
+          if (!fw.pts.visible) return;
           const cycle = (festiveTime * fw.speed + fw.offset) % 1;
           const pos = fw.geo.attributes.position.array as Float32Array;
           const launchEnd = 0.22;
@@ -2357,7 +2386,6 @@ export function WorkspaceScene() {
       const focusRate = reduceMotion.matches
         ? 1
         : 1 - Math.exp(-7 * Math.min(0.1, clock.getDelta()));
-      const mode = cameraModeRef.current;
       let focusedDisplay: typeof main | null = null;
       if (mode === "monitor" || mode === "laptop") {
         controls.enabled = false;
@@ -2478,7 +2506,7 @@ export function WorkspaceScene() {
         liveTexture = null;
         lastLaptopCssMode = null;
       }
-      if (!liveTexture && video && video.readyState >= 2) {
+      if (!light && !liveTexture && video && video.readyState >= 2) {
         liveTexture = new THREE.VideoTexture(video);
         liveTexture.colorSpace = THREE.SRGBColorSpace;
         lastLaptopCssMode = null;
@@ -2502,7 +2530,7 @@ export function WorkspaceScene() {
           lastLaptopCssMode = null;
         });
       }
-      const showLaptopCss = mode === "laptop" || (animatedImage && !reduceMotion.matches);
+      const showLaptopCss = mode === "laptop" || (!light && animatedImage && !reduceMotion.matches);
       if (isMobileViewRef.current && (mode === "laptop" || mode === "monitor")) {
         focusedDisplay = mode === "laptop" ? secondary : main;
       }
@@ -2547,7 +2575,7 @@ export function WorkspaceScene() {
       const settledInScreen =
         (mode === "monitor" && camera.position.distanceToSquared(monitorCamPos) < 0.002) ||
         (mode === "laptop" && camera.position.distanceToSquared(laptopCamPos) < 0.002);
-      if (!settledInScreen || frameTick % 2 === 0) {
+      if (isMobileViewRef.current || !settledInScreen || frameTick % (light ? 5 : 2) === 0) {
         webglRenderer.render(scene, camera);
       }
       camera.updateMatrixWorld();
@@ -2567,7 +2595,6 @@ export function WorkspaceScene() {
         setReadyToStart(true);
       }
 
-      rafId = requestAnimationFrame(animate);
     };
 
     animate();
@@ -2707,6 +2734,7 @@ export function WorkspaceScene() {
             locale={locale}
             mobileMode={isMobileView && cameraMode === "monitor"}
             deviceLabel="IKKUN.OS"
+            lite={lite}
             wallpaperActive={!isLoading && (cameraMode === "room" || cameraMode === "monitor")}
             isFocused={cameraMode === "monitor"}
             rigConfig={rigConfig}
@@ -2726,6 +2754,7 @@ export function WorkspaceScene() {
             variant="laptop"
             mobileMode={isMobileView && cameraMode === "laptop"}
             deviceLabel="NITRO V15"
+            lite={lite}
             videoRef={laptopVideo}
             wallpaperActive={!isLoading && (cameraMode === "room" || cameraMode === "laptop")}
             isFocused={cameraMode === "laptop"}
@@ -2820,7 +2849,7 @@ export function WorkspaceScene() {
           }`}
         >
           {cameraMode === "room" && (
-            <div className="pointer-events-auto absolute left-4 top-4 max-[360px]:top-16 sm:left-6 sm:top-6 flex items-center gap-1 rounded-full glass-panel p-1">
+            <div className="pointer-events-auto absolute left-4 top-4 max-[390px]:top-16 sm:left-6 sm:top-6 flex items-center gap-1 rounded-full glass-panel p-1">
               {(["wide", "desk"] as const).map((v) => {
                 const Icon = v === "wide" ? House : Monitor;
                 return (
@@ -2850,6 +2879,7 @@ export function WorkspaceScene() {
               {mita && (
                 <MitaPanel
                   controller={mita}
+                  lite={lite}
                   locale={locale}
                   phase={activePhase}
                   newYear={!!rigConfig.newYearEvent}
@@ -2863,6 +2893,19 @@ export function WorkspaceScene() {
             </div>
           )}
           <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-2">
+            {cameraMode === "room" && (
+              <button
+                type="button"
+                aria-label={liteLabel}
+                title={liteLabel}
+                aria-pressed={lite}
+                onClick={toggleLite}
+                className="h-9 min-w-9 sm:px-3 gap-1.5 rounded-full glass-panel hover:border-lavender/45 flex items-center justify-center text-light aria-pressed:bg-emerald-400/20 aria-pressed:text-emerald-200 font-mono text-xs cursor-pointer"
+              >
+                <Leaf className="h-4 w-4" />
+                <span className="hidden sm:inline">{liteLabel}</span>
+              </button>
+            )}
             {cameraMode !== "room" && (
               <button
                 type="button"

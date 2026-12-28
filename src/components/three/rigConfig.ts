@@ -81,7 +81,16 @@ export const RIG_STORAGE_KEY = "ikkun-3d-sound-v1";
 export const liveWallpapers = ["/images/screen/moon-gate.mp4", "/images/screen/last-train.mp4"];
 export const mitaWallpapers = ["/images/screen/mita-menu.mp4", "/images/screen/mita-crazy.mp4"];
 export const isVideo = (src: string) => /\.(mp4|webm|m4v)(?:[?#]|$)/i.test(src);
+const winter = "/images/screen/miside-mita-winter-wallsflow-com.mp4";
+const crazy = "/images/screen/YTSave.to_YouTube_Media_fXsPGWQYuWM_Crazy-Mita-Wallpaper-MiSide_001_1080p.mp4";
+export function lightweightWallpaper(src: string) {
+  if (src === winter) return "/images/screen/mita-winter-720.mp4";
+  if (src === crazy) return "/images/screen/mita-crazy.mp4";
+  return src;
+}
 export function wallpaperPoster(src: string, laptop: boolean) {
+  if (src === winter || src === "/images/screen/mita-winter-720.mp4") return "/images/screen/mita-winter.jpg";
+  if (src === crazy) return "/images/screen/mita-crazy.jpg";
   if (mitaWallpapers.includes(src)) return src.replace(/\.mp4$/, ".jpg");
   if (liveWallpapers.includes(src)) return src.replace(/\.mp4$/, ".png");
   return laptop ? "/images/screen/laptop_screen.jpg" : "/images/screen/main_screen.jpg";

@@ -8,20 +8,36 @@ import {
   Heart,
   Settings2,
   X,
-  Sparkles,
 } from "lucide-react";
 import type { MitaSettings, MitaAction, createMita } from "./mita";
 import type { TimeOfDay } from "./roomLighting";
 import styles from "./MitaPanel.module.css";
 
 const storageKey = "ikkun.mita.v1";
+
+function MitaHairpins() {
+  return (
+    <svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true">
+      <g transform="rotate(24 12 12)">
+        {[8, 16].map((y) => (
+          <g key={y} transform={`translate(0 ${y})`}>
+            <path fill="#ff737b" d="M5-3 19-2.3a2.3 2.3 0 0 1 0 4.6L5 3a3 3 0 0 1 0-6Z" />
+            <circle cx="5" r="1.25" fill="#ffe1cf" />
+            <path d="M9 0h9" stroke="#792f52" strokeWidth="1.8" strokeLinecap="round" />
+          </g>
+        ))}
+      </g>
+    </svg>
+  );
+}
+
 function preferences(): MitaSettings {
   let saved: Partial<MitaSettings> = {};
   try {
     saved = JSON.parse(localStorage.getItem(storageKey) ?? "{}") ?? {};
   } catch {}
   return {
-    form: saved.form === "chibi" ? "chibi" : "mita",
+    form: saved.form === "chibi" || saved.form === "long" ? saved.form : "mita",
     outfit:
       saved.outfit === "day" || saved.outfit === "sleep"
         ? saved.outfit
@@ -78,6 +94,7 @@ type Props = {
   phase: TimeOfDay;
   newYear: boolean;
   christmas: boolean;
+  lite: boolean;
   showRoom: () => void;
 };
 export function MitaPanel({
@@ -86,6 +103,7 @@ export function MitaPanel({
   phase,
   newYear,
   christmas,
+  lite,
   showRoom,
 }: Props) {
   const vi = locale === "vi";
@@ -108,17 +126,17 @@ export function MitaPanel({
     }, setStatus);
   }, [controller]);
   useEffect(() => {
-    controller.configure(settings, phase === "night");
+    controller.configure(settings, phase === "night", lite);
     try {
       localStorage.setItem(storageKey, JSON.stringify(settings));
     } catch {}
-  }, [settings, phase, controller]);
+  }, [settings, phase, controller, lite]);
   useEffect(() => {
     if (!settings.visible || status !== "error") return;
-    const retry = () => controller.configure(settings, phase === "night");
+    const retry = () => controller.configure(settings, phase === "night", lite);
     window.addEventListener("online", retry);
     return () => window.removeEventListener("online", retry);
-  }, [controller, settings, phase, status]);
+  }, [controller, settings, phase, status, lite]);
   useEffect(() => {
     if (!panel) return;
     function close() {
@@ -216,7 +234,7 @@ export function MitaPanel({
       {panel && (
         <section aria-label="Mita" className={styles.card}>
           <header>
-            <Sparkles size={17} /> Mita{" "}
+            <MitaHairpins /> Mita
             <button
               aria-label={
                 configuring
@@ -249,6 +267,7 @@ export function MitaPanel({
               ])}
               {options(t("Kiểu dáng", "Style"), "form", [
                 ["mita", t("Thường", "Classic")],
+                ["long", t("Tóc dài", "Long hair")],
                 ["chibi", "Chibi"],
               ])}
               {options(t("Hoạt động", "Activity"), "roam", [
@@ -313,7 +332,7 @@ export function MitaPanel({
           {settings.visible && status === "error" && (
             <button
               className={styles.primary}
-              onClick={() => controller.configure(settings, phase === "night")}
+              onClick={() => controller.configure(settings, phase === "night", lite)}
             >
               {t("Lỗi tải Mita · Thử lại", "Load failed · Retry")}
             </button>

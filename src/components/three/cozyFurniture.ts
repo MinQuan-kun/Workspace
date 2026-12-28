@@ -49,45 +49,9 @@ function figure(parent: T.Group) {
   p.rotation.y = -0.22;
   shape(p, new T.CylinderGeometry(0.146, 0.154, 0.022, 28), mint, 0, 0.011, 0);
   shape(p, new T.CylinderGeometry(0.14, 0.14, 0.012, 28), white, 0, 0.027, 0);
-  for (const s of [-1, 1]) {
-    oval(p, navy, s * 0.04, 0.056, 0.006, 0.034, 0.024, 0.046);
-    box(p, white, s * 0.04, 0.083, 0, 0.044, 0.065, 0.043, 0.012);
-    oval(p, mint, s * 0.078, 0.161, 0, 0.029, 0.064, 0.034).rotation.z = s * 0.64;
-    oval(p, "#ffceb3", s * 0.112, 0.123, 0.004, 0.021, 0.023, 0.025);
-  }
-  shape(p, new T.CylinderGeometry(0.047, 0.096, 0.11, 14), navy, 0, 0.152, 0);
-  oval(p, rose, 0, 0.202, 0, 0.08, 0.023, 0.075);
-  oval(p, "#218d92", 0, 0.288, -0.015, 0.134, 0.124, 0.124);
-  oval(p, "#ffdbbb", 0, 0.277, 0.032, 0.112, 0.098, 0.097);
-  for (const s of [-1, 1]) {
-    oval(p, mint, s * 0.106, 0.27, 0.015, 0.035, 0.099, 0.063).rotation.z = s * 0.17;
-    oval(p, "#272941", s * 0.044, 0.272, 0.121, 0.012, 0.023, 0.008);
-    oval(p, "#fff9ee", s * 0.044 + 0.003, 0.281, 0.129, 0.004, 0.006, 0.002);
-    oval(p, rose, s * 0.068, 0.249, 0.109, 0.013, 0.006, 0.005);
-  }
-  for (let i = -2; i <= 2; i++)
-    oval(
-      p,
-      mint,
-      i * 0.041,
-      0.35 - Math.abs(i) * 0.009,
-      0.083 - Math.abs(i) * 0.015,
-      0.036,
-      0.055,
-      0.044
-    ).rotation.z = -0.45;
-  oval(p, brass, 0.086, 0.32, 0.111, 0.017, 0.017, 0.009);
-  oval(p, "#363954", 0, 0.239, 0.125, 0.011, 0.004, 0.003);
-  tube(
-    p,
-    mint,
-    [
-      [0, 0.39, 0],
-      [0.025, 0.432, 0],
-      [0.061, 0.422, 0],
-    ],
-    0.008
-  );
+  const mount = group(p, 0, 0.033, 0);
+  mount.scale.setScalar(0.5);
+  return mount;
 }
 function shelf(root: T.Group, wood: T.Material) {
   const s = group(root, 3.337, 0, back + 0.444);
@@ -151,7 +115,7 @@ function shelf(root: T.Group, wood: T.Material) {
       i * 0.09;
   planter(s, 0.454, 3.345, 0.023, 0.84);
   planter(s, -0.484, 4.149, 0.003, 1.25);
-  figure(s);
+  const figureMount = figure(s);
   const led = new T.MeshBasicMaterial({ color: "#ffe7b3" });
   box(s, led, 0, 3.24, 0.274, 1.55, 0.019, 0.039);
   const lamp = new T.PointLight("#ffcd8a", 0.58, 1.46, 1.7);
@@ -159,6 +123,7 @@ function shelf(root: T.Group, wood: T.Material) {
   s.add(lamp);
   softShadow(s, -0.38, 2.539, 0.07, 0.49, 0.41);
   softShadow(s, 0, 0, 0.15, 2.55, 1.76);
+  return figureMount;
 }
 // A low-resolution sunset print in a shallow oak frame above the headboard.
 function bedsideGallery(root: T.Group, wood: T.Material) {
@@ -480,7 +445,7 @@ export function furnish(scene: T.Scene, rearWall: T.Group) {
   const photos = [headboard, picture(-.36, 3.35, .93, .93, wood),
     picture(5.58, 4.02, 1.48, .84, navy), picture(5.33, 2.67, .83, 1.08, wood)];
   batchStatic(wall);
-  shelf(root, wood);
+  const figureMount = shelf(root, wood);
   const rug = paint(1024, 900, (c) => {
     c.fillStyle = "#6d86a0";
     c.fillRect(0, 0, 1024, 900);
@@ -499,7 +464,7 @@ export function furnish(scene: T.Scene, rearWall: T.Group) {
   box(root, finish("#ffffff", 1, 0, rug), 0.243, 0.014, 2.646, 4.137, 0.028, 3.676, 0.014);
   softShadow(root, -0.61, 0.029, 1.54, 2.38, 2.07, 0.61);
   batchStatic(root);
-  return { dial: wallClock(rearWall, wood), photos, print };
+  return { dial: wallClock(rearWall, wood), photos, print, figureMount };
 }
 
 export function placeChair(scene: T.Scene, chair: T.Group) {

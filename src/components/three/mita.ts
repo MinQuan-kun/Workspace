@@ -8,7 +8,7 @@ import { createSeatPose } from "./mitaSeat";
 import { softShadow, unit } from "./roomKit";
 
 export type MitaSettings = {
-  form: "mita" | "chibi";
+  form: "mita" | "long" | "chibi";
   outfit: "day" | "sleep" | "auto";
   roam: boolean;
   visible: boolean;
@@ -139,6 +139,7 @@ function actor(model: GLTF, key: ModelKey) {
     key,
     scene,
     chibi,
+    longHair: key.startsWith("long"),
     play,
     update(
       dt: number,
@@ -208,6 +209,7 @@ function createExpression() {
     blinkIn = 2,
     glanceIn = 1,
     glance = 0,
+    glanceReturnedAt = -2,
     relaxed = 0;
   const smooth = T.MathUtils.smoothstep;
   return {
@@ -226,6 +228,7 @@ function createExpression() {
       moving: boolean,
       reduced: boolean,
       resting: boolean,
+      longHair: boolean,
     ) {
       time += dt;
       elapsed += dt;
@@ -233,6 +236,7 @@ function createExpression() {
       glanceIn -= dt;
       if (blinkIn < -0.17) blinkIn = 2.4 + Math.random() * 3.4;
       if (glanceIn <= 0) {
+        if (glance) glanceReturnedAt = time;
         glance = glance ? 0 : (Math.random() - 0.5) * 1.6;
         glanceIn = glance
           ? 0.35 + Math.random() * 0.6
@@ -250,8 +254,8 @@ function createExpression() {
       relaxed = reduced
         ? Number(sleepy)
         : clamp(relaxed + dt * (sleepy ? 1.8 : -6), 0, 1);
-      let smile = engaged ? 0.51 : 0.34,
-        brow = engaged ? 0.25 : 0.07,
+      let smile = longHair ? (engaged ? 0.9 : 0.76) : engaged ? 0.51 : 0.34,
+        brow = longHair ? (engaged ? 0.43 : 0.27) : engaged ? 0.25 : 0.07,
         lids = 0,
         tilt = 0,
         nod = 0,
@@ -260,7 +264,7 @@ function createExpression() {
         smile = 1;
         brow = 0.58;
         if (happy) lids = smooth(t, 0.44, 0.6) * (1 - smooth(t, 1.08, 1.36));
-        speak = wave ? 0.47 : 0.24;
+        speak = wave ? (longHair ? 0.68 : 0.47) : 0.24;
         tilt = happy ? 0.105 : 0;
       } else if (talking) {
         // Short phrases with pauses and varied jaw opening for text-only replies.
@@ -270,23 +274,32 @@ function createExpression() {
           : pulse *
             (0.55 + 0.37 * Math.cos(4 * t)) *
             smooth(Math.abs(t - 1.35), 0.07, 0.21);
-        smile = 0.56;
+        smile = longHair ? 0.86 : 0.56;
         brow = reduced ? 0.55 : 0.46 + 0.38 * Math.sin(t * 5);
         nod = 0.038 * Math.sin(t * 6);
         tilt = 0.065 * Math.cos(t * 2.4);
       } else if (sleepy) {
-        smile = 0.92;
+        smile = longHair ? 0.72 : 0.92;
         brow = 0;
         nod = 0.09;
         tilt = -0.07;
       } else if (curious || coming) {
         brow = 0.92;
         tilt = curious ? 0.11 : 0;
-        smile = coming ? 0.84 : 0.35;
+        smile = longHair ? 1 : coming ? 0.84 : 0.35;
         speak = curious ? 0.18 : 0;
       } else if (!reduced && !moving) {
         smile += 0.105 * Math.sin(time * 1.48);
         brow += 0.065 * Math.sin(time * 1.15);
+        if (longHair) {
+          // A brief smile and head tilt as her gaze returns to the viewer.
+          const sinceGlance = time - glanceReturnedAt;
+          const brighten = smooth(sinceGlance, 0, 0.38) * (1 - smooth(sinceGlance, 0.7, 1.55));
+          smile = T.MathUtils.lerp(smile, 1, brighten);
+          tilt = 0.065 * brighten;
+          nod = -0.038 * brighten;
+          brow += 0.24 * brighten;
+        }
       }
       const blend = reduced ? 1 : 1 - Math.exp(-dt * 8);
       values.Smile += (smile - values.Smile) * blend;
@@ -380,7 +393,7 @@ export function createMita(
       listener?.click();
     },
     status: "loading" as LoadState,
-    configure(settings: MitaSettings, night: boolean) {
+    configure(settings: MitaSettings, night: boolean, lite: boolean) {
       if (roam !== settings.roam || !settings.visible) {
         route = [];
         if (!seatProgress || !settings.visible) restRequested = false;
@@ -392,9 +405,7 @@ export function createMita(
       const sleep =
         settings.outfit === "auto" ? night : settings.outfit === "sleep";
       const key: ModelKey | undefined = enabled
-        ? sleep
-          ? `${settings.form}-sleep`
-          : settings.form
+        ? `${settings.form}${sleep ? "-sleep" : ""}${lite ? "-lite" : ""}`
         : undefined;
       const retry = key === requested && api.status === "error";
       if (key === requested && !retry) return;
@@ -588,6 +599,7 @@ export function createMita(
         moving,
         reduced.matches,
         seated === 1,
+        active.longHair,
       );
       const eye = watching ? screens[1] : camera.position;
       const pitch =

@@ -309,6 +309,7 @@ export function createShell(scene: THREE.Scene) {
     windowGroup.add(bracket);
   });
 
+  batchStatic(windowGroup);
   const curtainMat = new THREE.MeshStandardMaterial({
     color: "#e2e8f0",
     roughness: 0.88,

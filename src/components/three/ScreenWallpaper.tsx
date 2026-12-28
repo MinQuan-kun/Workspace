@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { wallpaperPoster, isVideo, mitaWallpapers } from "./rigConfig";
+import { wallpaperPoster, isVideo, mitaWallpapers, lightweightWallpaper } from "./rigConfig";
 
 export function ScreenWallpaper({
   src,
   laptop,
   active,
+  lite,
+  focused,
   videoRef,
   fade,
   onResult,
@@ -12,6 +14,8 @@ export function ScreenWallpaper({
   src: string;
   laptop: boolean;
   active: boolean;
+  lite: boolean;
+  focused: boolean;
   videoRef?: RefObject<HTMLVideoElement | null>;
   fade?: boolean;
   onResult?: (ok: boolean) => void;
@@ -23,6 +27,8 @@ export function ScreenWallpaper({
   const fallback = useRef<HTMLVideoElement | null>(null);
   const local = videoRef ?? fallback;
   const video = isVideo(src);
+  const media = lite ? lightweightWallpaper(src) : src;
+  const still = reduced || (lite && !focused);
   const poster = wallpaperPoster(src, laptop);
   const animatedImage = /\.(gif|apng)(?:[?#]|$)/i.test(src);
   useEffect(() => {
@@ -46,10 +52,10 @@ export function ScreenWallpaper({
       mq.removeEventListener("change", sync);
       document.removeEventListener("visibilitychange", sync);
     };
-  }, [active, reduced, failed, local]);
+  }, [active, reduced, failed, local, still, media]);
   // Both supplied clips frame Mita to the right. Keep her face in portrait crops.
   const className = "absolute inset-0 w-full h-full object-cover pointer-events-none" +
-    (mitaWallpapers.includes(src) ? " object-[68%_center]" : "");
+    (mitaWallpapers.includes(media) ? " object-[68%_center]" : "");
   function ready(el: HTMLElement) {
     if (fade && !reduced) el.animate([{ opacity: 0 }, { opacity: 1 }], 320);
     onResult?.(true);
@@ -58,11 +64,11 @@ export function ScreenWallpaper({
     setFailed(true);
     onResult?.(false);
   }
-  if (video && !failed && !reduced)
+  if (video && !failed && !still)
     return (
       <video
         ref={local}
-        src={src}
+        src={media}
         poster={poster}
         preload="metadata"
         muted
@@ -80,7 +86,7 @@ export function ScreenWallpaper({
     // eslint-disable-next-line @next/next/no-img-element
     <img
       src={
-        video || failed || (animatedImage && reduced) ? poster : src || poster
+        video || failed || (animatedImage && still) ? poster : src || poster
       }
       alt=""
       onLoad={(e) => {

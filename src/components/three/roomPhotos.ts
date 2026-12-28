@@ -1,5 +1,13 @@
+import { getImageProps } from "next/image";
 import * as T from "three";
 import type { furnish } from "./cozyFurniture";
+import { IS_DEV_MODE } from "./rigConfig";
+
+export function roomImageUrl(url: string, compact: boolean) {
+  if (!compact || IS_DEV_MODE || !/^\/images\/[^?#]+\.(png|jpe?g)$/i.test(url)) return url;
+  // Use Next's 2x source for small frames. The texture's intrinsic aspect is preserved.
+  return getImageProps({ src: url, alt: "", width: 384, height: 384 }).props.src;
+}
 
 function cover(tex: T.Texture<HTMLCanvasElement | HTMLImageElement>, aspect: number) {
   const ratio = tex.image.width / tex.image.height / aspect;
@@ -10,7 +18,7 @@ function cover(tex: T.Texture<HTMLCanvasElement | HTMLImageElement>, aspect: num
   return tex;
 }
 
-export function roomPhotos({ photos, print }: ReturnType<typeof furnish>) {
+export function roomPhotos({ photos, print }: ReturnType<typeof furnish>, compact: boolean) {
   const loader = new T.TextureLoader();
   const urls: string[] = [];
   const frames = photos.map((mesh) => {
@@ -31,7 +39,7 @@ export function roomPhotos({ photos, print }: ReturnType<typeof furnish>) {
         if (material.map !== fallback) material.map?.dispose();
         material.map = fallback;
         if (!url) return;
-        loader.load(url, (tex) => {
+        loader.load(roomImageUrl(url, compact), (tex) => {
           if (disposed || url !== urls[i]) {
             tex.dispose();
             return;

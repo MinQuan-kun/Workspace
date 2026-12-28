@@ -1,7 +1,7 @@
 import { MathUtils, Vector3 } from "three";
 
 // The chibi atlas mirrors the same half-face on both cheeks.
-export function blush(small) {
+export function blush(small, longHair) {
   const cheeks = small
     ? [[188, 89, 47, 23]]
     : [
@@ -9,7 +9,7 @@ export function blush(small) {
         [660, 548, 87, 45],
       ];
   return Buffer.from(`<svg width="1024" height="1024" xmlns="http://www.w3.org/2000/svg">
- <defs><radialGradient id="rose"><stop stop-color="#f67e82" stop-opacity=".32"/><stop offset="1" stop-color="#ff9699" stop-opacity="0"/></radialGradient></defs>
+ <defs><radialGradient id="rose"><stop stop-color="#f67e82" stop-opacity="${longHair ? ".54" : ".32"}"/><stop offset="1" stop-color="#ff9699" stop-opacity="0"/></radialGradient></defs>
  ${cheeks.map(([x, y, rx, ry]) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="url(#rose)"/>`).join("")}</svg>`);
 }
 
@@ -60,7 +60,7 @@ function roundHead({ positions, normals, indices, coords, bones, weights }) {
 
 const smooth = (x, a, b) => MathUtils.smoothstep(x, a, b);
 const falloff = (x, a, b) => 1 - smooth(Math.abs(x), a, b);
-export function sculptFace(mesh, small, sleep) {
+export function sculptFace(mesh, small, sleep, longHair) {
   if (small) roundHead(mesh);
   const { positions, normals, coords } = mesh;
   const targets = Object.fromEntries(
@@ -148,6 +148,12 @@ export function sculptFace(mesh, small, sleep) {
     const lash = small
       ? u < 200 && v > 335 && v < 425
       : u > 490 && u < 850 && v < 140;
+    // Lift the upper eyelid and its lash together, tapering into the temples.
+    // Subtract the lift from the blink so both lids still meet on the same arc.
+    const lift = longHair && !pupil
+      ? 0.0045 * mask * falloff(eyeX, 0.15, 1.18) * smooth(y, -8, 12)
+      : 0;
+    positions[j + 1] += lift;
     if (mask || (lash && a < 105 && Math.abs(y) < 36)) {
       const closed = -3 - 6 * Math.min(1, eyeX * eyeX);
       const lid = x > 0 ? targets.BlinkL : targets.BlinkR;
@@ -159,7 +165,7 @@ export function sculptFace(mesh, small, sleep) {
         lid[j + 2] = -0.006;
         continue;
       }
-      lid[j + 1] = (closed + line - y) * (lash ? 1 : mask) * 0.001;
+      lid[j + 1] = (closed + line - y) * (lash ? 1 : mask) * 0.001 - lift;
     }
     const lip = y + (small ? 66.75 : 65.1);
     const mouth =
@@ -176,7 +182,7 @@ export function sculptFace(mesh, small, sleep) {
       }
       const span = small ? 18 : 15;
       targets.Smile[j] = 0.004 * MathUtils.clamp(x / span, -1, 1) * mouth;
-      targets.Smile[j + 1] = 0.0065 * smooth(a, 3, span + 4) * mouth;
+      targets.Smile[j + 1] = (longHair ? 0.0085 : 0.0065) * smooth(a, 3, span + 4) * mouth;
       const seam = small ? 0.071 * a : 0;
       const top = Math.abs(lip - seam) < 0.21 ? originalNY < 0 : lip > seam;
       targets.Speak[j + 1] =

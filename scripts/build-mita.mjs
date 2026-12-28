@@ -4,7 +4,8 @@ import { createHash } from "node:crypto";
 import { unzipSync, strFromU8 } from "fflate";
 import sharp from "sharp";
 import { Document, NodeIO } from "@gltf-transform/core";
-import { dedup, prune, sparse, weld } from "@gltf-transform/functions";
+import { dedup, prune, simplify, sparse, weld } from "@gltf-transform/functions";
+import { MeshoptSimplifier } from "meshoptimizer";
 import { blush, sculptFace } from "./mita-face.mjs";
 import { Euler, Quaternion, Matrix4, MathUtils, Vector3 } from "three";
 
@@ -18,6 +19,7 @@ const parts = source
   .map((mesh) => mesh.listPrimitives()[0]);
 if (
   parts[7]?.getMaterial().getName() !== "Chibi" ||
+  parts[22]?.getMaterial().getName() !== "Hairs.003" ||
   parts[45]?.getMaterial().getName() !== "Clothes"
 )
   throw Error("Unexpected mesh order");
@@ -29,7 +31,8 @@ const credit =
   `
 Portfolio adaptations: character extraction, resized textures, chibi sleepwear adaptation, skeletal rig with articulated wrists, skin weights, softened facial geometry and shading, blush, facial expressions, hand shapes and seated animation.
 `;
-writeFileSync(out + "/credits.txt", credit);
+const extraCredit = credit + "Long hair refitted to both outfits. Chibi posed as a shelf figure. Simplified mobile meshes and textures.\n";
+writeFileSync(out + "/credits.txt", extraCredit);
 const smooth = (a, b, x) => MathUtils.smoothstep(x, a, b);
 const signs = [-1, 1];
 
@@ -69,12 +72,58 @@ const skirt = island(
   (x, y, z) => Math.abs(x) < 0.01 && y < 2.91 && z > 0.23 && z < 0.29,
 );
 const V = (...p) => new Vector3(...p);
-async function build(chibi, sleep) {
-  const name = (chibi ? "chibi" : "mita") + (sleep ? "-sleep" : "");
+await MeshoptSimplifier.ready;
+const lightweight = () => simplify({ simplifier: MeshoptSimplifier, ratio: 0.42, error: 0.003 });
+// Bake the wave once, leaving the shelf with a single static draw and no mixer.
+async function bakeFigure(mesh, joints, matrices) {
+  const source = mesh.listPrimitives()[0];
+  const doc = new Document(), buffer = doc.createBuffer();
+  doc.getRoot().getAsset().copyright = extraCredit;
+  const copy = (attr) => doc.createAccessor().setBuffer(buffer)
+    .setType(attr.getType()).setArray(attr.getArray().slice());
+  const image = await sharp(source.getMaterial().getBaseColorTexture().getImage())
+    .resize(512).jpeg({ quality: 88 }).toBuffer();
+  const map = doc.createTexture().setImage(image).setMimeType("image/jpeg");
+  const material = doc.createMaterial().setBaseColorTexture(map)
+    .setMetallicFactor(0).setRoughnessFactor(0.72).setDoubleSided(true);
+  const prim = doc.createPrimitive().setMaterial(material)
+    .setIndices(copy(source.getIndices()))
+    .setAttribute("TEXCOORD_0", copy(source.getAttribute("TEXCOORD_0")));
+  const transforms = Array.from(joints, ([key, { pivot }]) => matrices.get(key)
+    .clone().multiply(new Matrix4().makeTranslation(-pivot.x, -pivot.y, -pivot.z)));
+  const weights = source.getAttribute("WEIGHTS_0"), bones = source.getAttribute("JOINTS_0");
+  const smile = source.listTargets()[mesh.getExtras().targetNames.indexOf("Smile")].getAttribute("POSITION");
+  for (const semantic of ["POSITION", "NORMAL"]) {
+    const attr = copy(source.getAttribute(semantic));
+    const normal = semantic === "NORMAL";
+    for (let i = 0; i < attr.getCount(); i++) {
+      const rest = V(...attr.getElement(i, [])), posed = V();
+      if (!normal) rest.add(V(...smile.getElement(i, [])));
+      const ids = bones.getElement(i, []);
+      weights.getElement(i, []).forEach((w, j) => {
+        if (!w) return;
+        const m = transforms[ids[j]];
+        posed.addScaledVector(normal ? rest.clone().transformDirection(m) : rest.clone().applyMatrix4(m), w);
+      });
+      attr.setElement(i, (normal ? posed.normalize() : posed).toArray());
+    }
+    prim.setAttribute(semantic, attr);
+  }
+  const positions = prim.getAttribute("POSITION"), floor = positions.getMin([])[1];
+  const array = positions.getArray();
+  for (let i = 1; i < array.length; i += 3) array[i] -= floor;
+  doc.createScene().addChild(doc.createNode("Chibi Mita").setMesh(doc.createMesh().addPrimitive(prim)));
+  await doc.transform(weld(), lightweight());
+  writeFileSync(out + "/figure.glb", await io.writeBinary(doc));
+}
+
+async function build(form, sleep) {
+  const chibi = form === "chibi", longHair = form === "long";
+  const name = form + (sleep ? "-sleep" : "");
   const doc = new Document(),
     scene = doc.createScene(name),
     buffer = doc.createBuffer();
-  doc.getRoot().getAsset().copyright = credit;
+  doc.getRoot().getAsset().copyright = longHair ? extraCredit : credit;
   const data = (type, array) =>
     doc.createAccessor().setType(type).setArray(array).setBuffer(buffer);
   const floats = (type, array) => data(type, Float32Array.from(array));
@@ -147,10 +196,10 @@ async function build(chibi, sleep) {
   const ids = sleep
     ? chibi
       ? [7, 3, 45]
-      : [3, 14, 24, 45]
+      : [3, 14, longHair ? 22 : 24, 45]
     : chibi
       ? [7]
-      : [0, 11, 21, 36, 37];
+      : [0, 11, longHair ? 22 : 21, 36, 37];
   const materials = new Map();
   const soles = [];
   for (const id of ids) {
@@ -166,7 +215,7 @@ async function build(chibi, sleep) {
         },
       );
       if ([7, 11, 14].includes(id))
-        texture.composite([{ input: blush(chibi) }]);
+        texture.composite([{ input: blush(chibi, longHair) }]);
       const image = await texture
         .jpeg({ quality: 90, chromaSubsampling: "4:4:4" })
         .toBuffer();
@@ -194,6 +243,9 @@ async function build(chibi, sleep) {
       weights = [],
       bones = [];
     const used = new Map();
+    // The source variants share a face but occupy different places in the lineup.
+    const shift = id === 22 ? V(...parts[sleep ? 14 : 11].getAttribute("POSITION").getMin([]))
+      .sub(V(...parts[12].getAttribute("POSITION").getMin([]))) : V();
     const keep = (i) =>
       id === 7
         ? hair.has(i) || pos.getElement(i, [])[2] > 0.517
@@ -202,6 +254,8 @@ async function build(chibi, sleep) {
     for (let j = 0; j < index.length; j += 3) {
       const tri = index.subarray(j, j + 3);
       if (chibi && sleep && !tri.every(keep)) continue;
+      // The headband and sleep mask are separate islands in the outfit meshes.
+      if (longHair && (id === 36 || id === 45) && pos.getElement(tri[0], [])[2] > (sleep ? 1.56 : 1.45)) continue;
       for (const i of tri) {
         if (used.has(i)) {
           indices.push(used.get(i));
@@ -216,12 +270,12 @@ async function build(chibi, sleep) {
         const sx = adapt ? 0.551 : 1,
           sy = adapt ? (pz < 0.94 ? 0.322 : 0.392) : 1,
           sz = adapt ? 0.575 : 1;
-        const x = (px + (small ? -0.00555 : 0.0029)) * sx,
+        const x = (px + (small ? -0.00555 : 0.0029) + shift.x) * sx,
           y = small
             ? pz - 0.002846
             : (pz + (sleep ? 0.007 : 0.003724)) * sy -
               (adapt && pz >= 0.94 ? 0.947 * 0.07 : 0),
-          z = ((small ? 2.986 : sleep ? -0.537 : -5.17) - py) * sz;
+          z = ((small ? 2.986 : sleep ? -0.537 : -5.17) - py - shift.y) * sz;
         positions.push(x, y, z);
         normals.push(
           ...V(nx / sx, nz / sy, -ny / sz)
@@ -244,7 +298,12 @@ async function build(chibi, sleep) {
           : (id === 37 || id === 45 || id === 0 || id === 3) &&
             a / sx > 0.128 + Math.max(0, 1.31 - pz) * 0.54 &&
             pz > 0.89;
-        if (head) {
+        if (id === 22) {
+          // Anchor the ends near the shoulders while the fringe follows the face.
+          from = "Chest";
+          to = "Head";
+          w = smooth(1.29, 1.55, y);
+        } else if (head) {
           from = to = "Head";
           w = 0;
         } else if (
@@ -311,6 +370,7 @@ async function build(chibi, sleep) {
           { positions, normals, coords, bones, weights, indices },
           chibi,
           sleep,
+          longHair,
         )
       : {};
     if (id === 0 || id === 3 || (id === 7 && !sleep)) {
@@ -370,7 +430,8 @@ async function build(chibi, sleep) {
     }
     const targetNames = Object.keys(targets);
     if (targetNames.length)
-      mesh.setWeights(targetNames.map(() => 0)).setExtras({ targetNames });
+      mesh.setWeights(targetNames.map((target) => longHair && target === "Smile" ? 0.76 : 0))
+        .setExtras({ targetNames });
     scene.addChild(
       doc
         .createNode(label + id)
@@ -545,6 +606,8 @@ async function build(chibi, sleep) {
         if (parent) m.premultiply(matrices.get(parent));
         matrices.set(key, m);
       }
+      if (chibi && !sleep && clip === "Wave" && f === frames / 2)
+        await bakeFigure(doc.getRoot().listMeshes()[0], joints, matrices);
       const ground = Math.min(
         ...soles.map(
           ({ p, foot }) =>
@@ -576,6 +639,18 @@ async function build(chibi, sleep) {
     channel("Hips", "translation", offsets);
   }
   await doc.transform(weld(), dedup(), prune(), sparse());
+  await saveModel(doc, name);
+  // Keep the same rig, expressions and animation channels on lower-end GPUs.
+  doc.getRoot().getAsset().copyright = extraCredit;
+  await doc.transform(lightweight(), prune(), sparse());
+  for (const tex of doc.getRoot().listTextures()) {
+    tex.setImage(await sharp(tex.getImage()).resize(512, null, { withoutEnlargement: true })
+      .jpeg({ quality: 86 }).toBuffer());
+  }
+  await saveModel(doc, name + "-lite");
+}
+
+async function saveModel(doc, name) {
   const bytes = await io.writeBinary(doc);
   writeFileSync(out + "/" + name + ".glb", bytes);
   manifest[name] = {
@@ -583,8 +658,8 @@ async function build(chibi, sleep) {
     size: bytes.length,
   };
 }
-for (const chibi of [false, true])
-  for (const sleep of [false, true]) await build(chibi, sleep);
+for (const form of ["mita", "chibi", "long"])
+  for (const sleep of [false, true]) await build(form, sleep);
 writeFileSync(
   "src/data/mita-models.json",
   JSON.stringify(manifest, null, 2) + "\n",

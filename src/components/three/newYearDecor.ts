@@ -30,7 +30,7 @@ function branchBuilder(group: THREE.Group, count: number) {
   };
 }
 
-export function createBlossomTree(glow: THREE.Texture) {
+export function createBlossomTree(glow: THREE.Texture, compact = false) {
   const tree = new THREE.Group();
   const shadow = new THREE.Mesh(
     new THREE.PlaneGeometry(1.24, .96),
@@ -40,8 +40,9 @@ export function createBlossomTree(glow: THREE.Texture) {
   shadow.position.y = .006;
   tree.add(shadow);
   const stem = branchBuilder(tree, 280);
-  const petal = batch(tree, new THREE.IcosahedronGeometry(1, 0), 2200);
-  const pollen = batch(tree, new THREE.IcosahedronGeometry(1, 0), 440, true);
+  const flowerShape = compact ? new THREE.OctahedronGeometry() : new THREE.IcosahedronGeometry();
+  const petal = batch(tree, flowerShape, 2200);
+  const pollen = batch(tree, flowerShape, 440, true);
   const paper = batch(tree, new THREE.BoxGeometry(), 40, true);
   const pot = batch(tree, new THREE.CylinderGeometry(1, .79, 1, 16), 4);
   pot(new THREE.Vector3(0, .235, 0), [.32, .47, .32], "#b61e36");

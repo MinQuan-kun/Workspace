@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { deskY } from "./roomKit";
+import { batchStatic, deskY } from "./roomKit";
 function createSlattedVentTexture(): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = 128;
@@ -291,5 +291,6 @@ export function createPC(scene: THREE.Scene, maxAniso: number) {
   cautionSticker.position.set(glassX - 0.01, caseFeetH + caseH - 0.13, -caseD / 2 + 0.12);
   pcGroup.add(cautionSticker);
 
+  batchStatic(pcGroup);
   return { pcGroup, pcCaseTopY: topFilterPlane.position.y };
 }

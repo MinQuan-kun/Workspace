@@ -10,3 +10,4 @@ Model License:
 If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
 This work is based on "All Mitas from MiSide" (https://sketchfab.com/3d-models/all-mitas-from-miside-c1b7cfa4bf094c7184e67fdac236ef58) by JokeTea (https://sketchfab.com/JokeTea) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
 Portfolio adaptations: character extraction, resized textures, chibi sleepwear adaptation, skeletal rig with articulated wrists, skin weights, softened facial geometry and shading, blush, facial expressions, hand shapes and seated animation.
+Long hair refitted to both outfits. Chibi posed as a shelf figure. Simplified mobile meshes and textures.

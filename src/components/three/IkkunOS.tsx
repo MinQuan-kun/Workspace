@@ -38,6 +38,7 @@ interface IkkunOSProps {
   autoStartMusic?: boolean;
   videoRef?: React.RefObject<HTMLVideoElement | null>;
   wallpaperActive: boolean;
+  lite: boolean;
   onWallpaperResult?: (ok: boolean) => void;
   rigConfig: RigConfig;
   onFocusMonitor: () => void;
@@ -53,6 +54,7 @@ export function IkkunOS({
   autoStartMusic = false,
   videoRef,
   wallpaperActive,
+  lite,
   onWallpaperResult,
   rigConfig,
   onFocusMonitor,
@@ -303,6 +305,8 @@ export function IkkunOS({
         src={variant === "laptop" ? rigConfig.laptopWallpaper : rigConfig.mainWallpaper}
         laptop={variant === "laptop"}
         active={wallpaperActive && !isShutdown}
+        lite={lite}
+        focused={isFocused}
         videoRef={videoRef}
         fade={variant === "laptop" && rigConfig.laptopEgg.fade}
         onResult={onWallpaperResult}
