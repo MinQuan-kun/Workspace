@@ -75,6 +75,20 @@ const lines = {
     "Chúc mừng năm mới! Cùng ngắm pháo hoa nhé!",
     "Happy New Year! Let’s watch the fireworks!",
   ],
+  tet: [
+    [
+      "Chúc mừng Tết Đinh Mùi 2027! An khang thịnh vượng nha!",
+      "Happy Lunar New Year 2027! Wishing you peace and prosperity!",
+    ],
+    [
+      "Cậu ăn thử bánh chưng với mứt Tết trên bàn đi, tớ mới bày đó!",
+      "Try the bánh chưng and Tết sweets on the desk—I just set them out!",
+    ],
+    [
+      "Hoa đào nở đẹp quá! Đừng quên mở bao lì xì lấy hên đầu năm nhé!",
+      "The peach blossoms look lovely! Don’t forget your lucky red envelope!",
+    ],
+  ],
   christmas: [
     "Giáng sinh vui vẻ! Cậu đoán trong hộp quà có gì?",
     "Merry Christmas! Guess what’s in the gift box!",
@@ -93,6 +107,7 @@ type Props = {
   locale: "vi" | "en";
   phase: TimeOfDay;
   newYear: boolean;
+  tet: boolean;
   christmas: boolean;
   lite: boolean;
   showRoom: () => void;
@@ -102,6 +117,7 @@ export function MitaPanel({
   locale,
   phase,
   newYear,
+  tet,
   christmas,
   lite,
   showRoom,
@@ -165,10 +181,11 @@ export function MitaPanel({
   }
   function run(action: MitaAction) {
     if (action === "chat") {
-      const context = [phase, newYear, christmas].join("/");
+      const context = [phase, tet, newYear, christmas].join("/");
       if (context !== chat.current.context)
         chat.current = { context, index: 0 };
       const all = [
+        ...(tet ? lines.tet : []),
         ...(newYear ? [lines.newYear] : []),
         ...(christmas ? [lines.christmas] : []),
         ...lines[phase],

@@ -25,8 +25,14 @@ import {
 import { DevStudioDrawer } from "@/components/three/DevStudioDrawer";
 import { IkkunOS } from "@/components/three/IkkunOS";
 import { Loading3DScreen } from "@/components/three/Loading3DScreen";
-import { drawNewYearSign } from "./newYear";
-import { addGarlands, createBlossomTree } from "./newYearDecor";
+import { drawNewYearSign, type FestiveMode } from "./newYear";
+import {
+  addGarlands,
+  addTetCouplets,
+  createBlossomTree,
+  createFallingPetals,
+  createTetDeskProps,
+} from "./newYearDecor";
 import {
   DEFAULT_RIG_CONFIG,
   IS_DEV_MODE,
@@ -916,7 +922,9 @@ export function WorkspaceScene() {
 
     // Dev Studio can switch events without reloading the room.
     const loadChristmas = IS_DEV_MODE || rigConfigRef.current.christmasEvent;
-    const loadNewYear = IS_DEV_MODE || rigConfigRef.current.newYearEvent;
+    const loadFestive =
+      IS_DEV_MODE ||
+      Boolean(rigConfigRef.current.newYearEvent || rigConfigRef.current.tetEvent);
     if (loadChristmas) gltfLoader.load(
       "/models/christmas-tree.glb",
       (gltf) => {
@@ -1570,14 +1578,15 @@ export function WorkspaceScene() {
     );
     christmasGroup.add(snowPoints);
 
-    // SPECIAL EVENT: NEW YEAR CELEBRATION (toggleable via "Event: New Year")
+    // SPECIAL EVENTS: NEW YEAR (01/01) & TẾT NGUYÊN ĐÁN (06/02)
+    const initTet = Boolean(rigConfigRef.current.tetEvent);
+    const initFestive = initTet || Boolean(rigConfigRef.current.newYearEvent);
     const newYearGroup = new THREE.Group();
-    newYearGroup.visible = Boolean(rigConfigRef.current.newYearEvent);
+    newYearGroup.visible = initFestive;
     scene.add(newYearGroup);
 
-    // 1. Festive "HAPPY NEW YEAR 2027" + Live Countdown Back-Wall Board
+    // 1. Festive Back-Wall Board (switches between New Year & Tết Đinh Mùi)
     const yearArt = new Image();
-    if (loadNewYear) yearArt.src = "/images/new-year/year.png";
     const nyBannerCanvas = document.createElement("canvas");
     nyBannerCanvas.width = 1024;
     nyBannerCanvas.height = 256;
@@ -1589,21 +1598,30 @@ export function WorkspaceScene() {
     nyBannerTex.magFilter = THREE.LinearFilter;
     nyBannerTex.anisotropy = maxAniso;
 
-    const drawNewYearBanner = (now: Date) => {
+    const drawNewYearBanner = (now: Date, mode: FestiveMode) => {
       if (!nyCtx) return;
-      drawNewYearSign(nyCtx, yearArt, now.getTime(), locale);
+      drawNewYearSign(nyCtx, yearArt, now.getTime(), locale, mode);
       nyBannerTex.needsUpdate = true;
     };
-    drawNewYearBanner(new Date());
+    yearArt.onload = () => {
+      drawNewYearBanner(new Date(), rigConfigRef.current.tetEvent ? "tet" : "newYear");
+    };
+    if (loadFestive) yearArt.src = "/images/new-year/year.png";
+    drawNewYearBanner(new Date(), initTet ? "tet" : "newYear");
 
     const nyBanner = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.02, 0.505),
+      new THREE.PlaneGeometry(1.88, 0.47),
       new THREE.MeshBasicMaterial({ map: nyBannerTex, toneMapped: false })
     );
-    nyBanner.position.set(0.02, 4.346, -1.425);
+    nyBanner.position.set(0.02, 4.23, -1.425);
     const festiveWall = new THREE.Group();
     newYearGroup.add(festiveWall);
     festiveWall.add(nyBanner);
+
+    const tetWallGroup = new THREE.Group();
+    tetWallGroup.visible = initTet;
+    festiveWall.add(tetWallGroup);
+    addTetCouplets(tetWallGroup, maxAniso);
 
     // 2. Real 3D Red Lanterns (newyear-lantern.glb) with Back-Wall Mounting Brackets
     const nyLanterns: { group: THREE.Group; phase: number }[] = [];
@@ -1668,7 +1686,7 @@ export function WorkspaceScene() {
       return lPivot;
     });
 
-    if (loadNewYear) gltfLoader.load(
+    if (loadFestive) gltfLoader.load(
       "/models/newyear-lantern.glb",
       (gltf) => {
         // Paper lanterns glow through the centre, with dimmer edges and horizontal ribs.
@@ -1895,7 +1913,7 @@ export function WorkspaceScene() {
     };
 
     const deskEnvGroup = new THREE.Group();
-    deskEnvGroup.position.set(1.614, DESK_TOP_Y, -0.022);
+    deskEnvGroup.position.set(initTet ? 1.46 : 1.614, DESK_TOP_Y, initTet ? 0.03 : -0.022);
     deskEnvGroup.scale.setScalar(1.45);
     newYearGroup.add(deskEnvGroup);
 
@@ -1977,6 +1995,12 @@ export function WorkspaceScene() {
       pivot.add(tassel);
     }
     const halos = addGarlands(festiveWall, fwSpriteTex);
+    const tetRoomGroup = new THREE.Group();
+    tetRoomGroup.visible = initTet;
+    newYearGroup.add(tetRoomGroup);
+    tetRoomGroup.add(createTetDeskProps(DESK_TOP_Y));
+    const tetPetals = createFallingPetals(compact ? 24 : 48);
+    tetRoomGroup.add(tetPetals.mesh);
     nySparkPoints.material.map = fwSpriteTex;
     nySparkPoints.material.depthWrite = false;
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -2176,6 +2200,7 @@ export function WorkspaceScene() {
     const moveRight = new THREE.Vector3();
     const wasdDelta = new THREE.Vector3();
     let lastClockUpdate = -1;
+    let lastBannerMode: FestiveMode | "" = "";
     let lastDisplay: typeof main | null = null;
     let lastMobile = false;
     let frameTick = 0;
@@ -2233,10 +2258,15 @@ export function WorkspaceScene() {
         }
       });
 
+      const tetActive = Boolean(cfg.tetEvent);
+      const newYearActive = Boolean(cfg.newYearEvent);
+      const festiveActive = tetActive || newYearActive;
+      const bannerMode: FestiveMode = tetActive ? "tet" : "newYear";
+
       const nightW = updateLights(
         timeModeRef.current,
         wallLightOnRef.current,
-        Boolean(cfg.newYearEvent),
+        festiveActive,
         curtainOpenCurrent,
         outerBgRef.current,
         frameTick < 2 ? 1 : 1 - Math.exp(-6 * clock.getDelta())
@@ -2271,19 +2301,35 @@ export function WorkspaceScene() {
         snowGeo.attributes.position.needsUpdate = true;
       }
 
-      if (newYearGroup.visible !== Boolean(cfg.newYearEvent)) {
-        newYearGroup.visible = Boolean(cfg.newYearEvent);
+      if (
+        newYearGroup.visible !== festiveActive ||
+        tetWallGroup.visible !== tetActive ||
+        tetRoomGroup.visible !== tetActive
+      ) {
+        newYearGroup.visible = festiveActive;
+        tetWallGroup.visible = tetActive;
+        tetRoomGroup.visible = tetActive;
+        deskEnvGroup.position.set(tetActive ? 1.46 : 1.614, DESK_TOP_Y, tetActive ? 0.03 : -0.022);
         webglRenderer.shadowMap.needsUpdate = true;
       }
 
-      dial.frame.visible = !cfg.newYearEvent;
+      if (festiveActive && bannerMode !== lastBannerMode) {
+        lastBannerMode = bannerMode;
+        drawNewYearBanner(new Date(), bannerMode);
+      }
+
+      dial.frame.visible = !festiveActive;
       blossomTree.visible = !cfg.christmasEvent;
-      if (cfg.newYearEvent && cameraModeRef.current === "room") {
+      if (festiveActive && cameraModeRef.current === "room") {
         const festiveTime = reduceMotion.matches ? 1.2 : elapsed;
         halos.opacity = 0.52 + 0.13 * Math.sin(festiveTime * 2);
         nyLanterns.forEach((l) => {
           l.group.rotation.z = Math.sin(festiveTime * 1.4 + l.phase) * 0.055;
         });
+        tetPetals.mesh.visible = tetActive && !light;
+        if (tetActive && !light) {
+          tetPetals.update(festiveTime);
+        }
         const spArr = nySparkGeo.attributes.position.array;
         for (let i = 0; i < nySparkCount; i++) {
           spArr[i * 3 + 1] = 4.1 - ((festiveTime * 0.23 + i * 1.618) % 4);
@@ -2344,8 +2390,8 @@ export function WorkspaceScene() {
         lastClockUpdate = sec;
         const now = new Date();
         dial.update(now);
-        if (cfg.newYearEvent) {
-          drawNewYearBanner(now);
+        if (festiveActive && bannerMode === "newYear") {
+          drawNewYearBanner(now, bannerMode);
         }
 
         if (alarmClockCtx) {
@@ -2498,7 +2544,7 @@ export function WorkspaceScene() {
         rearWall.visible = festiveWall.visible = front;
         webglRenderer.shadowMap.needsUpdate = true;
       }
-      fairyLights.visible = front && !cfg.newYearEvent;
+      fairyLights.visible = front && !festiveActive;
       // Keep laptop display rendered in crisp WebGL when in room mode (eliminates CSS3D near/oblique clipping)
       const video = laptopVideo.current;
       if (liveTexture && liveTexture.image !== video) {
@@ -2708,6 +2754,7 @@ export function WorkspaceScene() {
     >
       <Loading3DScreen
         newYearEvent={Boolean(rigConfig.newYearEvent)}
+        tetEvent={Boolean(rigConfig.tetEvent)}
         soundOn={rigConfig.soundEnabled && rigConfig.soundVolume > 0}
         onToggleSound={() =>
           updateRig({
@@ -2883,6 +2930,7 @@ export function WorkspaceScene() {
                   locale={locale}
                   phase={activePhase}
                   newYear={!!rigConfig.newYearEvent}
+                  tet={!!rigConfig.tetEvent}
                   christmas={rigConfig.christmasEvent}
                   showRoom={() => {
                     returningToRoomRef.current = false;

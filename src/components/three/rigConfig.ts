@@ -40,6 +40,7 @@ export interface WorkspaceConfig {
   accentColor: string;
   christmasEvent: boolean;
   newYearEvent?: boolean;
+  tetEvent?: boolean;
   mainWallpaper: string;
   laptopWallpaper: string;
   secretWallpaper: string;

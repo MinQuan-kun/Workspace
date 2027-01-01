@@ -157,6 +157,7 @@ export function DevStudioDrawer({
       accentColor: rigConfig.accentColor,
       christmasEvent: rigConfig.christmasEvent,
       newYearEvent: Boolean(rigConfig.newYearEvent),
+      tetEvent: Boolean(rigConfig.tetEvent),
       mainWallpaper: rigConfig.mainWallpaper,
       laptopWallpaper: rigConfig.laptopWallpaper,
       secretWallpaper: rigConfig.secretWallpaper,
@@ -440,7 +441,10 @@ export function DevStudioDrawer({
         <button
           type="button"
           onClick={() =>
-            onUpdateRig({ newYearEvent: !rigConfig.newYearEvent })
+            onUpdateRig({
+              newYearEvent: !rigConfig.newYearEvent,
+              ...(!rigConfig.newYearEvent ? { tetEvent: false } : {}),
+            })
           }
           className={`px-3 py-1 rounded-lg font-mono text-xs cursor-pointer ${
             rigConfig.newYearEvent
@@ -449,6 +453,29 @@ export function DevStudioDrawer({
           }`}
         >
           {rigConfig.newYearEvent ? "ON" : "OFF"}
+        </button>
+      </div>
+
+      {/* Event Tết Nguyên Đán */}
+      <div className="flex items-center justify-between rounded-xl bg-void/60 px-3 py-2 border border-white/10">
+        <span className="font-mono text-xs text-light">
+          {locale === "vi" ? "Event: Tết Nguyên Đán" : "Event: Lunar New Year"}
+        </span>
+        <button
+          type="button"
+          onClick={() =>
+            onUpdateRig({
+              tetEvent: !rigConfig.tetEvent,
+              ...(!rigConfig.tetEvent ? { newYearEvent: false } : {}),
+            })
+          }
+          className={`px-3 py-1 rounded-lg font-mono text-xs cursor-pointer ${
+            rigConfig.tetEvent
+              ? "bg-rose-600 text-amber-100 font-semibold"
+              : "bg-white/10 text-muted"
+          }`}
+        >
+          {rigConfig.tetEvent ? "ON" : "OFF"}
         </button>
       </div>
 

@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { NewYearWelcome } from "./NewYearWelcome";
+import { TetWelcome } from "./TetWelcome";
 
 interface Loading3DScreenProps {
   progress: number;
@@ -11,6 +12,7 @@ interface Loading3DScreenProps {
   locale: "en" | "vi";
   onStart: () => void;
   newYearEvent: boolean;
+  tetEvent: boolean;
   soundOn: boolean;
   onToggleSound: () => void;
 }
@@ -23,6 +25,7 @@ export function Loading3DScreen({
   locale,
   onStart,
   newYearEvent,
+  tetEvent,
   soundOn,
   onToggleSound,
 }: Loading3DScreenProps) {
@@ -40,6 +43,20 @@ export function Loading3DScreen({
   }, [visible, readyToStart, onStart]);
 
   const pct = Math.min(100, Math.max(0, Math.round(progress)));
+  if (tetEvent) {
+    return (
+      <TetWelcome
+        locale={locale}
+        progress={pct}
+        latestLog={logs[logs.length - 1] ?? ""}
+        readyToStart={readyToStart}
+        visible={visible}
+        onStart={onStart}
+        soundOn={soundOn}
+        onToggleSound={onToggleSound}
+      />
+    );
+  }
   if (newYearEvent) {
     return <NewYearWelcome {...{ locale, readyToStart, visible, onStart, soundOn, onToggleSound }} progress={pct} />;
   }
